@@ -422,6 +422,27 @@ export class App {
         giftButton.disabled = false
       })
     }
+    const pdfButton = this.root.querySelector<HTMLButtonElement>('.gift-exchange-pdf')
+    if (pdfButton) pdfButton.onclick = async () => {
+      const status = this.root.querySelector<HTMLElement>('.gift-exchange-error')!
+      status.textContent = ''
+      pdfButton.disabled = true
+      try {
+        const count = await this.store!.giftExchangeParticipantCount(event.id)
+        const { giftDrawPdf } = await import('./gift-draw')
+        const pdf = await giftDrawPdf(count)
+        const url = URL.createObjectURL(new Blob([new Uint8Array(pdf).buffer], { type: 'application/pdf' }))
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'schrottwichteln-ziehung.pdf'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      } catch (failure) {
+        status.textContent = `Druckvorlage konnte nicht erstellt werden: ${errorText(failure)}`
+      } finally {
+        pdfButton.disabled = false
+      }
+    }
   }
 
   private eventView(event: Event, entries: Contribution[], giftExchange: GiftExchangeParticipant[], profiles: Profile[]): string {
@@ -435,7 +456,7 @@ export class App {
       <p>${e(event.description)}</p>
       <div class="hero-actions">
         ${this.demo || this.invite || store.admin ? `<button class="share">${icon('link')} ${this.demo ? 'Demo-Link' : 'Einladungslink'} kopieren</button>` : ''}
-        <button class="calendar-download" ${event.time ? '' : 'disabled'}>${icon('calendar')} ${event.time ? `Outlook-Termin · ${event.duration_hours} Std.` : 'Outlook-Termin · Uhrzeit fehlt'}</button>
+        <button class="calendar-download" ${event.time ? '' : 'disabled'}>${icon('calendar')} ${event.time ? 'Outlook-Termin' : 'Outlook-Termin · Uhrzeit fehlt'}</button>
         ${store.admin ? `<button class="edit-event icon-button" aria-label="Event bearbeiten" title="Event bearbeiten">${icon('edit')}</button>` : ''}
       </div>
       <section class="event-participants" aria-labelledby="event-participants-title">
@@ -470,9 +491,12 @@ export class App {
         ${giftExchange.length ? `<ul>${giftExchange.map(item => `<li>${e(item.display_name)}</li>`).join('')}</ul>`
           : '<p>Noch hat sich niemand eingetragen.</p>'}
       </div>
-      <button class="primary gift-exchange-toggle" data-gift-exchange data-joining="${!joined}">
-        ${icon(joined ? 'close' : 'plus')}${joined ? 'Teilnahme zurückziehen' : 'Ich mache mit'}
-      </button>
+      <div class="gift-exchange-actions">
+        <button class="primary gift-exchange-toggle" data-gift-exchange data-joining="${!joined}">
+          ${icon(joined ? 'close' : 'plus')}${joined ? 'Teilnahme zurückziehen' : 'Ich mache mit'}
+        </button>
+        ${this.store!.admin ? `<button class="outline gift-exchange-pdf">PDF-Druckvorlage</button>` : ''}
+      </div>
       <p class="gift-exchange-error" role="alert"></p>
     </section>`
   }

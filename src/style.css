@@ -93,6 +93,7 @@ nav { display: flex; align-items: center; gap: 18px; }
 .gift-exchange-roster { font-size: 12px; }
 .gift-exchange-roster ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 8px 0 0; padding: 0; }
 .gift-exchange-roster li { padding: 5px 10px; border-radius: 20px; background: #f0eadc; color: #705c38; }
+.gift-exchange-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .gift-exchange-card .primary { white-space: nowrap; }
 .gift-exchange-error { grid-column: 1 / -1; color: #a43e2d; font-size: 12px; }
 .gift-exchange-error:empty { display: none; }
@@ -297,7 +298,7 @@ textarea { resize: vertical; }
   .list-actions { width: 100%; }
   .list-actions .primary { flex: 1; }
   .gift-exchange-card { grid-template-columns: 1fr; gap: 13px; padding: 20px; }
-  .gift-exchange-card .primary { justify-self: start; }
+  .gift-exchange-actions { align-items: start; }
   .gift-exchange-error { grid-column: 1; }
   .list-view article { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
   .list-view .item-title { grid-column: 1 / -1; }

@@ -56,6 +56,9 @@ export class DemoStore implements Store {
   async giftExchangeParticipants(id: string) {
     return this.giftExchange.filter(item => item.event_id === id)
   }
+  async giftExchangeParticipantCount(id: string) {
+    return this.giftExchange.filter(item => item.event_id === id).length
+  }
   async setGiftExchangeParticipation(eventId: string, participates: boolean) {
     if (!this.rows.find(event => event.id === eventId)?.modules.includes('schrottwichteln')) {
       throw new Error('Das Schrottwichteln ist für dieses Event nicht aktiviert.')

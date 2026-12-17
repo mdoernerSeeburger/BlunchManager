@@ -78,6 +78,9 @@ Browser-Konto gespeichert und als Teilnehmerliste angezeigt. Die spätere
 Geschenk-Auslosung ist noch nicht Teil dieser Funktion. Die Migration ändert
 keine Mitbringbeiträge. Beim Deaktivieren bleiben bereits gespeicherte Zusagen
 erhalten und sind nach erneutem Aktivieren wieder sichtbar.
+Die Orga kann im Schrottwichtel-Modul eine PDF-Druckvorlage mit nummerierten
+Kästchen herunterladen. Die Anzahl entspricht den beim Export aktuell
+angemeldeten Wichtelteilnehmenden; die Kästchen können ausgeschnitten werden.
 
 Für die zentrale Namensverwaltung danach
 [supabase/admin-names.sql](./supabase/admin-names.sql) ausführen. Die Migration

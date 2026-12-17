@@ -228,6 +228,7 @@ export interface Store {
   profiles(): Promise<Profile[]>
   saveProfile(userId: string, displayName: string): Promise<void>
   giftExchangeParticipants(eventId: string): Promise<GiftExchangeParticipant[]>
+  giftExchangeParticipantCount(eventId: string): Promise<number>
   setGiftExchangeParticipation(eventId: string, participates: boolean): Promise<void>
   saveEvent(input: EventInput, id?: string): Promise<string>
   saveContribution(input: ContributionInput, id?: string): Promise<void>

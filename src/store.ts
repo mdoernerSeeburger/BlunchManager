@@ -102,6 +102,14 @@ export class SupabaseStore implements Store {
     return data ?? []
   }
 
+  async giftExchangeParticipantCount(eventId: string): Promise<number> {
+    const { count, error } = await supabase.from('gift_exchange_participants')
+      .select('user_id', { count: 'exact', head: true }).eq('event_id', eventId)
+    check(error)
+    if (count === null) throw new Error('Die Anzahl der Wichtelteilnehmenden konnte nicht ermittelt werden.')
+    return count
+  }
+
   async setGiftExchangeParticipation(eventId: string, participates: boolean): Promise<void> {
     if (participates) {
       const participants = supabase.from('gift_exchange_participants')
