@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { escape, foodIcon, nextEvent, participants } from '../src/model.ts'
+import { escape, foodIcon, groupContributions, nextEvent, participants } from '../src/model.ts'
 
 test('Two contributions by one browser are one participant, equal names in different browsers are two', () => {
   assert.equal(participants([{ user_id: 'a', display_name: 'Kim' }, { user_id: 'a', display_name: 'Kim' }]), 1)
@@ -38,12 +38,46 @@ test('Unknown names use the category, while a manual icon survives title changes
   assert.equal(foodIcon('Brot', 'Salzig', null), 'bread')
 })
 
-test('Snack names are recognized across categories and unknown snacks use the snack icon', () => {
+test('Snack names are recognized as icons without a separate contribution category', () => {
   for (const title of ['Chips', 'Gewürznüsse', 'Nuesse', 'Salzstangen', 'Popcorn', 'Nachos']) {
     assert.equal(foodIcon(title, 'Salzig'), 'snack', title)
   }
-  assert.equal(foodIcon('Überraschung', 'Snacks'), 'snack')
-  assert.equal(foodIcon('Chips', 'Snacks', 'bread'), 'bread')
-  assert.equal(foodIcon('Nacho-Dip', 'Snacks'), 'dip')
-  assert.equal(foodIcon('Nusskuchen', 'Snacks'), 'cake')
+  assert.equal(foodIcon('Überraschung', 'Salzig', 'snack'), 'snack')
+  assert.equal(foodIcon('Chips', 'Salzig', 'bread'), 'bread')
+  assert.equal(foodIcon('Nacho-Dip', 'Salzig'), 'dip')
+  assert.equal(foodIcon('Nusskuchen', 'Süß'), 'cake')
+})
+
+const contribution = (id, fields = {}) => ({
+  id, event_id: 'event', user_id: 'alice', display_name: 'Kim', category: 'Salzig',
+  title: 'Chips', quantity: '2 Tüten', note: '', icon: null, ...fields,
+})
+
+test('Person grouping uses browser identity rather than names and keeps all contributions', () => {
+  const rows = [
+    contribution('1'),
+    contribution('2', { user_id: 'bob' }),
+    contribution('3', { display_name: 'Neuer Name' }),
+  ]
+  const before = structuredClone(rows)
+  const groups = groupContributions(rows, 'person')
+  assert.equal(groups.length, 2)
+  assert.deepEqual(groups.find(group => group.id === 'alice').items.map(item => item.id), ['1', '3'])
+  assert.deepEqual(groups.find(group => group.id === 'bob').items.map(item => item.id), ['2'])
+  assert.deepEqual(rows, before)
+})
+
+test('Category grouping keeps category order while kind grouping respects automatic and manual icons', () => {
+  const rows = [
+    contribution('1'),
+    contribution('2', { category: 'Getränke', title: 'Nachos' }),
+    contribution('3', { category: 'Süß', title: 'Kuchen', icon: 'snack' }),
+  ]
+  assert.deepEqual(groupContributions(rows, 'category').map(group => group.id), ['Süß', 'Salzig', 'Getränke'])
+  const kinds = groupContributions(rows, 'kind')
+  assert.equal(kinds.length, 1)
+  assert.equal(kinds[0].label, 'Snacks & Knabberzeug')
+  assert.deepEqual(kinds[0].items.map(item => item.id), ['1', '2', '3'])
+  assert.deepEqual(groupContributions(rows, 'none')[0].items, rows)
+  for (const grouping of ['category', 'person', 'kind', 'none']) assert.deepEqual(groupContributions([], grouping), [])
 })

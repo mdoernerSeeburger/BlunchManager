@@ -5,7 +5,6 @@ export const templates = [
       Süß: { suggestion: 'Zimtschnecken', amount: '12 Stück' },
       Salzig: { suggestion: 'Laugenbrezeln', amount: '10 Stück' },
       Getränke: { suggestion: 'Apfelpunsch', amount: '3 Liter' },
-      Snacks: { suggestion: 'Gewürznüsse', amount: '1 Schüssel' },
     } },
   { id: 'summer', name: 'Sommerlich', title: 'SommerBlunch', occasion: 'Lunch', color: '#b84525', deep: '#106b70',
     description: 'Leichte Snacks, frisches Obst und kühle Drinks. Ein bisschen Sommerpause mit dem Team.',
@@ -13,7 +12,6 @@ export const templates = [
       Süß: { suggestion: 'Wassermelone', amount: 'für 6 Personen' },
       Salzig: { suggestion: 'Couscoussalat', amount: '1 Schüssel' },
       Getränke: { suggestion: 'Zitronenlimonade', amount: '2 Liter' },
-      Snacks: { suggestion: 'Tortilla-Chips', amount: '2 Tüten' },
     } },
   { id: 'festive', name: 'Festlich', title: 'Feierabendrunde', occasion: 'Get-together', color: '#794782', deep: '#4b315e',
     description: 'Auf uns! Kleine Köstlichkeiten, gute Gespräche und etwas zum Anstoßen.',
@@ -21,7 +19,6 @@ export const templates = [
       Süß: { suggestion: 'Mini-Muffins', amount: '24 Stück' },
       Salzig: { suggestion: 'Fingerfood', amount: '20 Stück' },
       Getränke: { suggestion: 'Alkoholfreier Sekt', amount: '3 Flaschen' },
-      Snacks: { suggestion: 'Cracker', amount: '2 Packungen' },
     } },
   { id: 'grill', name: 'Grill & Chill', title: 'Grill & Chill', occasion: 'Grillen', color: '#bf4b29', deep: '#42382c',
     description: 'Grillgut, vegane Alternativen, Salate und Dips – zusammen wird es ein richtig gutes Buffet.',
@@ -29,7 +26,6 @@ export const templates = [
       Süß: { suggestion: 'Obstspieße', amount: '12 Stück' },
       Salzig: { suggestion: 'Grillgemüse', amount: 'für 4 Personen' },
       Getränke: { suggestion: 'Mineralwasser', amount: '6 Flaschen' },
-      Snacks: { suggestion: 'Salzstangen', amount: '2 Packungen' },
     } },
   { id: 'pizza', name: 'Pizza-Party', title: 'Pizza-Party', occasion: 'Pizza-Abend', color: '#bc4130', deep: '#793d2b',
     description: 'Teig, Lieblingsbelag oder fertige Pizza? Alles ist willkommen. Nachtisch nicht vergessen!',
@@ -37,7 +33,6 @@ export const templates = [
       Süß: { suggestion: 'Tiramisu', amount: '8 Portionen' },
       Salzig: { suggestion: 'Pizzateig', amount: '4 Portionen' },
       Getränke: { suggestion: 'Orangenlimonade', amount: '2 Liter' },
-      Snacks: { suggestion: 'Nachos', amount: '2 Tüten' },
     } },
   { id: 'pool', name: 'Poolparty', title: 'Poolparty', occasion: 'Poolparty', color: '#087b96', deep: '#075a73',
     description: 'Badezeug einpacken! Dazu Fingerfood, Obst und kalte Drinks für einen entspannten Nachmittag.',
@@ -45,12 +40,11 @@ export const templates = [
       Süß: { suggestion: 'Obstsalat', amount: '1 Schüssel' },
       Salzig: { suggestion: 'Wraps', amount: '12 Stück' },
       Getränke: { suggestion: 'Eistee', amount: '2 Liter' },
-      Snacks: { suggestion: 'Popcorn', amount: '1 große Schüssel' },
     } },
 ] as const
 
 export type Theme = typeof templates[number]['id']
-export const categories = ['Süß', 'Salzig', 'Getränke', 'Snacks'] as const
+export const categories = ['Süß', 'Salzig', 'Getränke'] as const
 export type Category = typeof categories[number]
 
 export const foodIcons = [
@@ -90,7 +84,7 @@ export function foodIcon(title: string, category: Category, override: FoodIcon |
   if (override) return override
   const normalized = title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss')
   return foodRules.find(([, pattern]) => pattern.test(normalized))?.[0]
-    ?? (category === 'Getränke' ? 'glass' : category === 'Süß' ? 'cake' : category === 'Snacks' ? 'snack' : 'bowl')
+    ?? (category === 'Getränke' ? 'glass' : category === 'Süß' ? 'cake' : 'bowl')
 }
 
 export interface Event {
@@ -116,6 +110,35 @@ export interface Contribution {
   icon: FoodIcon | null
 }
 export type ContributionInput = Omit<Contribution, 'id' | 'user_id'>
+
+export const groupings = [
+  { id: 'none', label: 'Keine Gruppierung' },
+  { id: 'category', label: 'Kategorie' },
+  { id: 'person', label: 'Person' },
+  { id: 'kind', label: 'Art des Mitbringsels' },
+] as const
+export type Grouping = typeof groupings[number]['id']
+
+export function groupContributions(entries: Contribution[], grouping: Grouping): { id: string; label: string; items: Contribution[] }[] {
+  if (grouping === 'none') return entries.length ? [{ id: 'all', label: 'Alle Beiträge', items: entries }] : []
+  if (grouping === 'person') {
+    const groups = new Map<string, { id: string; label: string; items: Contribution[] }>()
+    for (const entry of entries) {
+      let group = groups.get(entry.user_id)
+      if (!group) {
+        group = { id: entry.user_id, label: entry.display_name, items: [] }
+        groups.set(entry.user_id, group)
+      }
+      group.items.push(entry)
+    }
+    return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, 'de'))
+  }
+  const options = grouping === 'category' ? categories.map(category => ({ id: category, label: category })) : foodIcons
+  return options.map(option => ({
+    id: option.id, label: option.label,
+    items: entries.filter(entry => (grouping === 'category' ? entry.category : foodIcon(entry.title, entry.category, entry.icon)) === option.id),
+  })).filter(group => group.items.length)
+}
 
 export interface Store {
   userId: string

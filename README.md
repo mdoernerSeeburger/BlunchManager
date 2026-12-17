@@ -1,7 +1,7 @@
 # blunch.
 
 Mitbringplaner für GitHub Pages + Supabase. Sechs Layouts, Eventstudio für die
-Orga und Beiträge in Süß, Salzig, Getränke und Snacks. **WeihnachtsBlunch am 23.12.2026**
+Orga und Beiträge in Süß, Salzig und Getränke. **WeihnachtsBlunch am 23.12.2026**
 ist als erstes Event vorbereitet; Uhrzeit und Ort bleiben offen.
 
 Die Eingabebeispiele für Mitbringsel und Menge passen sich an Layout und
@@ -17,6 +17,14 @@ fest auswählen oder zu **Automatisch** zurückkehren. Die manuelle Wahl wird f�
 alle Teilnehmer gespeichert und bleibt bei Namensänderungen bestehen.
 Die Symbole sind keine verlässlichen Allergen- oder Ernährungshinweise.
 
+Über **Karten / Liste** lässt sich die Darstellung umstellen. Die Liste kann
+ohne Gruppierung oder nach **Kategorie**, **Person** bzw. **Art des Mitbringsels**
+angezeigt werden. „Art“ richtet sich nach dem automatisch erkannten oder manuell
+gewählten Lebensmittel-Symbol. Die Personen-Gruppierung verwendet die
+Browser-Identität, nicht nur den Namen. Ansicht und Gruppierung werden pro
+Browser gespeichert; Beiträge, Rechte und die Ansicht anderer Kollegen ändern
+sich nicht. Hierfür ist kein Datenbankupdate nötig.
+
 ## Bestehende Installation aktualisieren
 
 Vor dem Veröffentlichen der Icon-Version einmal
@@ -24,11 +32,13 @@ Vor dem Veröffentlichen der Icon-Version einmal
 ausführen. Das ergänzt nur das optionale Symbolfeld und dessen Schreibrecht;
 vorhandene Beiträge bleiben erhalten und nutzen automatisch die Erkennung.
 
-Für die vierte Kategorie **Snacks** anschließend
-[supabase/snacks.sql](./supabase/snacks.sql) ausführen, bevor die Snacks-Version
-veröffentlicht wird. Auch dieses Update erhält alle bisherigen Beiträge und
-manuellen Symbole. Snacks haben eigene Beispiele pro Layout und ein
-Knabberzeug-Symbol mit automatischer Erkennung, etwa für Chips, Nüsse und Popcorn.
+Für das Knabberzeug-Symbol [supabase/snacks.sql](./supabase/snacks.sql) und danach
+[supabase/snacks-as-icons.sql](./supabase/snacks-as-icons.sql) ausführen.
+**Snacks ist nur eine Symbolart**, keine eigene Mitbringkategorie. Eventuelle
+Einträge aus der zwischenzeitlichen Snacks-Kategorie werden mit ihren bisherigen
+Inhalten nach Salzig verschoben; manuelle Symbole bleiben erhalten, ansonsten
+wird das Snacks-Symbol gesetzt. Chips, Nüsse und Popcorn werden auch automatisch
+erkannt.
 
 ## Einmalige Einrichtung
 
@@ -43,6 +53,8 @@ Den gesamten Inhalt von [supabase/setup.sql](./supabase/setup.sql) einfügen und
 auf eine bereits eingerichtete Datenbank angewendet werden.
 Anschließend auch [supabase/food-icons.sql](./supabase/food-icons.sql) ausführen.
 Danach [supabase/snacks.sql](./supabase/snacks.sql) ausführen.
+Zum Abschluss [supabase/snacks-as-icons.sql](./supabase/snacks-as-icons.sql)
+ausführen, damit Snacks nur als Symbolart geführt wird.
 
 ### 2. Teilnehmer ohne Login
 

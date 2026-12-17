@@ -1,4 +1,4 @@
-import { categories, dateLabel, escape as e, foodIcon, foodIcons, nextEvent, participants, template, templates } from './model'
+import { categories, dateLabel, escape as e, foodIcon, foodIcons, groupContributions, groupings, nextEvent, participants, template, templates } from './model'
 import type { Category, Contribution, Event, EventInput, Store } from './model'
 import { icon, table } from './illustration'
 import { DemoStore } from './demo'
@@ -25,6 +25,8 @@ export class App {
   private revision = 0
   private notice = ''
   private invite = hash().get('invite')
+  private view = localStorage.getItem('blunch.view') === 'list' ? 'list' : 'cards'
+  private grouping = groupings.find(option => option.id === localStorage.getItem('blunch.grouping'))?.id ?? 'category'
 
   constructor(root: HTMLElement) { this.root = root }
 
@@ -207,7 +209,7 @@ export class App {
       </header><main>
       ${event ? this.eventView(event, entries) : `<section class="empty"><span class="kicker">Eine neue Runde?</span><h1>${events.length ? 'Event nicht gefunden.' : 'Noch kein Event angelegt.'}</h1><p>${events.length ? 'Wähle oben ein anderes Event.' : 'Die Orga kann das erste Event über „Neues Event“ anlegen.'}</p></section>`}
       <div class="notice${this.notice ? ' visible' : ''}" role="status">${e(this.notice)}</div>
-      ${event ? this.list(entries) : ''}
+      ${event ? `<div class="contribution-display">${this.list(entries)}</div>` : ''}
       ${store.admin ? `<section class="eventstudio"><div><span class="kicker">${icon('lock')} Nur für die Orga</span><h2>Platz für die nächste Runde.</h2><p>Sechs fertige Looks. Ein paar Details. Fertig ist euer Event.</p></div><button class="outline create">${icon('plus')} Event anlegen</button></section>` : ''}
       <footer><span>Für Brunch, Lunch & alles dazwischen.</span><span>${this.demo ? 'Keine echten Daten' : 'Geteilt über euren Einladungslink · keine verifizierten Namen'}</span></footer>
       </main><dialog></dialog></div>`
@@ -230,6 +232,29 @@ export class App {
     this.root.querySelector<HTMLButtonElement>('.refresh')!.onclick = () => this.refresh()
     this.root.querySelector<HTMLButtonElement>('.share')?.addEventListener('click', () => this.share(event))
     this.root.querySelector<HTMLButtonElement>('.edit-event')?.addEventListener('click', () => this.eventForm(event))
+    this.bindContributions(event, entries)
+  }
+
+  private bindContributions(event: Event, entries: Contribution[]): void {
+    const render = () => {
+      this.root.querySelector('.contribution-display')!.innerHTML = this.list(entries)
+      this.bindContributions(event, entries)
+    }
+    this.root.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button => {
+      button.onclick = () => {
+        this.view = button.dataset.view === 'list' ? 'list' : 'cards'
+        localStorage.setItem('blunch.view', this.view)
+        render()
+        this.root.querySelector<HTMLButtonElement>(`[data-view="${this.view}"]`)!.focus()
+      }
+    })
+    const grouping = this.root.querySelector<HTMLSelectElement>('[name=grouping]')
+    if (grouping) grouping.onchange = () => {
+      this.grouping = groupings[grouping.selectedIndex]!.id
+      localStorage.setItem('blunch.grouping', this.grouping)
+      render()
+      this.root.querySelector<HTMLSelectElement>('[name=grouping]')!.focus()
+    }
     this.root.querySelectorAll<HTMLButtonElement>('[data-add]').forEach(button => {
       button.onclick = () => this.contribute(event, button.dataset.add === 'any' ? undefined : categories[Number(button.dataset.add)]!)
     })
@@ -242,7 +267,7 @@ export class App {
     this.root.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(button => {
       button.onclick = () => this.form('Beitrag zurücknehmen?', `<p>„${e(entries.find(item => item.id === button.dataset.remove)!.title)}“ von der Liste entfernen?</p>`,
         'Entfernen', async () => {
-          await store.removeContribution(button.dataset.remove!)
+          await this.store!.removeContribution(button.dataset.remove!)
           this.notice = 'Beitrag entfernt.'
           this.refresh()
         })
@@ -270,22 +295,43 @@ export class App {
   }
 
   private list(entries: Contribution[]): string {
-    return `<div class="columns">${categories.map((category, i) => {
+    const controls = `<div class="view-tools"><div class="view-switch" role="group" aria-label="Darstellung">
+      <button data-view="cards" aria-pressed="${this.view === 'cards'}">${icon('cards')} Karten</button>
+      <button data-view="list" aria-pressed="${this.view === 'list'}">${icon('list')} Liste</button></div>
+      ${this.view === 'list' ? `<label class="grouping-control">Gruppieren nach<select name="grouping">${groupings.map(option => `<option value="${option.id}" ${selected(option.id, this.grouping)}>${option.label}</option>`).join('')}</select></label>` : ''}</div>`
+    const content = this.view === 'list' ? this.groupedList(entries) : `<div class="columns">${categories.map((category, i) => {
       const items = entries.filter(item => item.category === category)
-      const icons = ['cake', 'bread', 'glass', 'snack'] as const
+      const icons = ['cake', 'bread', 'glass'] as const
       return `<section class="category category-${i}"><h3><span>${icon(icons[i]!)}</span>${category}<small>${items.length}</small></h3>
-        <div class="category-body">${items.length ? items.map(item => `<article>
-          <div class="item-title"><h4><span class="food-icon" role="img" aria-label="${foodIcons.find(option => option.id === foodIcon(item.title, item.category, item.icon))!.label}">${icon(foodIcon(item.title, item.category, item.icon))}</span>${e(item.title)}</h4><span class="quantity">${e(item.quantity)}</span></div>
-          ${item.note ? `<p class="item-note">${e(item.note)}</p>` : ''}
-          <div class="who"><span class="avatar avatar-${item.display_name.charCodeAt(0) % 4}">${initials(item.display_name)}</span>
-            <span>${e(item.display_name)}${item.user_id === this.store!.userId ? ' <span class="you">· Du</span>' : ''}</span>
-            <div class="item-actions">${item.user_id === this.store!.userId ? `<button class="icon-button" data-edit="${e(item.id)}" aria-label="${e(item.title)} bearbeiten">${icon('edit')}</button>` : ''}
-              ${this.store!.admin || item.user_id === this.store!.userId ? `<button class="icon-button remove" data-remove="${e(item.id)}" aria-label="${e(item.title)} entfernen">${icon('trash')}</button>` : ''}</div>
-          </div></article>`).join('') : `<div class="empty-category">${icon(icons[i]!)}<p>Hier ist noch Platz<br>für deine Idee.</p></div>`}
+        <div class="category-body">${items.length ? items.map(item => this.contribution(item)).join('') : `<div class="empty-category">${icon(icons[i]!)}<p>Hier ist noch Platz<br>für deine Idee.</p></div>`}
           <button class="add" data-add="${i}" aria-label="Beitrag hinzufügen: ${category}">${icon('plus')} Hinzufügen</button></div>
       </section>`
-    }).join('')}</div>
+    }).join('')}</div>`
+    return `${controls}${content}
     <p class="sync-note">${icon('refresh')} Gemeinsame Liste · Für neue Einträge anderer Personen aktualisieren. Eigene Beiträge bleiben diesem Browser zugeordnet.</p>`
+  }
+
+  private contribution(item: Contribution, list = false): string {
+    const food = foodIcons.find(option => option.id === foodIcon(item.title, item.category, item.icon))!
+    return `<article class="category-${categories.indexOf(item.category)}">
+      <div class="item-title"><h4><span class="food-icon" role="img" aria-label="${food.label}">${icon(food.id)}</span>${e(item.title)}</h4><span class="quantity">${e(item.quantity)}</span></div>
+      ${list ? `<span class="item-category">${item.category}</span>` : ''}
+      ${item.note ? `<p class="item-note">${e(item.note)}</p>` : ''}
+      <div class="who"><span class="avatar avatar-${item.display_name.charCodeAt(0) % 4}">${initials(item.display_name)}</span>
+        <span>${e(item.display_name)}${item.user_id === this.store!.userId ? ' <span class="you">· Du</span>' : ''}</span>
+        <div class="item-actions">${item.user_id === this.store!.userId ? `<button class="icon-button" data-edit="${e(item.id)}" aria-label="${e(item.title)} bearbeiten">${icon('edit')}</button>` : ''}
+          ${this.store!.admin || item.user_id === this.store!.userId ? `<button class="icon-button remove" data-remove="${e(item.id)}" aria-label="${e(item.title)} entfernen">${icon('trash')}</button>` : ''}</div>
+      </div></article>`
+  }
+
+  private groupedList(entries: Contribution[]): string {
+    const groups = groupContributions(entries, this.grouping)
+    if (!groups.length) return '<p class="list-empty">Noch keine Beiträge. Sei mit „Ich bringe mit“ dabei!</p>'
+    return `<div class="list-view">${groups.map(group => `<section class="list-group">
+      <h3>${e(group.label)}<small>${group.items.length} ${group.items.length === 1 ? 'Beitrag' : 'Beiträge'}</small></h3>
+      ${group.items.map(item => this.contribution(item, true)).join('')}
+      ${this.grouping === 'category' ? `<button class="add" data-add="${categories.findIndex(category => category === group.id)}" aria-label="Beitrag hinzufügen: ${e(group.label)}">${icon('plus')} Hinzufügen</button>` : ''}
+      </section>`).join('')}</div>`
   }
 
   private select(id: string): void {

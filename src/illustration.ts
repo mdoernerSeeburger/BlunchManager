@@ -3,6 +3,8 @@ import type { Theme } from './model';
 const paths = {
   bowl: 'M2 12h20a10 10 0 0 1-20 0ZM8 22h8M7 9c3-3-3-3 0-6m5 6c3-3-3-4 0-8m5 8c3-3-3-3 0-6',
   plus: 'M12 5v14M5 12h14',
+  cards: 'M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',
+  list: 'M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01',
   close: 'm6 6 12 12M18 6 6 18',
   calendar: 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',

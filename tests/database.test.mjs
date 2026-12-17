@@ -131,6 +131,25 @@ test('Snacks migration preserves existing entries and allows shared snacks with 
   })
 })
 
+test('Converting the Snacks category to an icon preserves entries and manual overrides', async () => {
+  const rows = (await db.query(`insert into contributions
+    (event_id,user_id,display_name,category,title,quantity,note,icon) values
+    ($1,$2,'Alice','Snacks','Überraschung','2 Tüten','Zum Teilen',null),
+    ($1,$2,'Alice','Snacks','Andere Snacks','1 Schüssel','','bread') returning id`, [event, users.alice])).rows
+  const migration = await readFile(new URL('../supabase/snacks-as-icons.sql', import.meta.url), 'utf8')
+  await db.exec(migration)
+  await db.exec(migration)
+  await as('alice', async () => {
+    const converted = (await db.query('select user_id,category,title,quantity,note,icon from contributions where id=$1', [rows[0].id])).rows[0]
+    assert.deepEqual(converted, {
+      user_id: users.alice, category: 'Salzig', title: 'Überraschung', quantity: '2 Tüten', note: 'Zum Teilen', icon: 'snack',
+    })
+    assert.equal((await db.query('select icon from contributions where id=$1', [rows[1].id])).rows[0].icon, 'bread')
+    await assert.rejects(db.query("update contributions set category='Snacks' where id=$1", [rows[0].id]))
+    await db.query('delete from contributions where id=any($1::uuid[])', [rows.map(row => row.id)])
+  })
+})
+
 test('Only a non-anonymous admin can create events, share invites and moderate', async () => {
   await as('admin', async () => {
     assert.equal((await db.query('select token from invitations')).rows[0].token, invite)
