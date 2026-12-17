@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { calendarEvent, escape, foodIcon, groupContributions, nextEvent, participants, similarContributions } from '../src/model.ts'
+import { calendarEvent, escape, foodIcon, formatQuantity, groupContributions, nextEvent, participants, similarContributions, splitQuantity } from '../src/model.ts'
 
 test('Two contributions by one browser are one participant, equal names in different browsers are two', () => {
   assert.equal(participants([{ user_id: 'a', display_name: 'Kim' }, { user_id: 'a', display_name: 'Kim' }]), 1)
@@ -17,7 +17,7 @@ test('Names and user input are escaped before rendering', () => {
 })
 
 test('Outlook calendar event lasts four hours across midnight and escapes event text', () => {
-  const event = { id: '123', title: 'Blunch, juhu; ja', date: '2026-12-31', time: '22:30:00',
+  const event = { id: '123', title: 'Blunch, juhu; ja', date: '2026-12-31', time: '22:30:00', duration_hours: 4,
     location: 'Büro', description: 'Erste Zeile\nZweite Zeile' }
   const result = calendarEvent(event, new Date('2026-12-17T12:00:00Z'))
   assert.match(result, /DTSTART:20261231T223000\r\nDTEND:20270101T023000/)
@@ -27,10 +27,14 @@ test('Outlook calendar event lasts four hours across midnight and escapes event 
   assert.ok(result.includes('TRANSP:OPAQUE\r\n'))
   assert.throws(() => calendarEvent({ ...event, time: null }), /Uhrzeit/)
   assert.throws(() => calendarEvent({ ...event, date: '2026-02-30' }), /Datum/)
+  assert.match(calendarEvent({ ...event, duration_hours: 2 }), /DTEND:20270101T003000/)
+  assert.throws(() => calendarEvent({ ...event, duration_hours: 0 }), /Stundenzahl/)
+  assert.throws(() => calendarEvent({ ...event, duration_hours: 1.5 }), /Stundenzahl/)
+  assert.throws(() => calendarEvent({ ...event, duration_hours: 2147483647 }), /Kalenderbereich/)
 })
 
 test('Calendar properties fold long UTF-8 lines without breaking characters', () => {
-  const result = calendarEvent({ id: '123', title: 'Ä'.repeat(60), date: '2026-12-23', time: '10:00',
+  const result = calendarEvent({ id: '123', title: 'Ä'.repeat(60), date: '2026-12-23', time: '10:00', duration_hours: 4,
     location: '', description: '' }, new Date('2026-12-17T12:00:00Z'))
   assert.ok(result.split('\r\n').every(line => Buffer.byteLength(line, 'utf8') <= 75))
   assert.ok(result.replace(/\r\n /g, '').includes(`SUMMARY:${'Ä'.repeat(60)}`))
@@ -46,6 +50,16 @@ test('Similar contribution titles warn on normalized duplicates and small typos'
   assert.deepEqual(similarContributions(rows, 'Zimtschneken').map(item => item.id), ['2'])
   assert.deepEqual(similarContributions(rows, 'Kaffee', '3'), [])
   assert.deepEqual(similarContributions(rows, 'Tee'), [])
+})
+
+test('Quantities support custom units and preserve legacy free-text amounts', () => {
+  assert.deepEqual(splitQuantity('1 Ring'), { amount: '1', unit: 'Ring' })
+  assert.deepEqual(splitQuantity('1,5 Liter'), { amount: '1,5', unit: 'Liter' })
+  assert.deepEqual(splitQuantity('für 6 Personen'), { amount: 'für 6 Personen', unit: '' })
+  assert.equal(formatQuantity('1', 'Ring'), '1 Ring')
+  assert.equal(formatQuantity('für 6 Personen', ''), 'für 6 Personen')
+  assert.throws(() => formatQuantity('1', 'x'.repeat(40)), /40 Zeichen/)
+  assert.throws(() => formatQuantity('  ', 'Ring'), /Menge/)
 })
 
 test('Food detection handles German spellings, compounds and specific dishes before ingredients', () => {

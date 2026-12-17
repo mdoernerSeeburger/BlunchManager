@@ -8,7 +8,7 @@ export class DemoStore implements Store {
   private rows: Event[] = templates.map((theme, i) => ({
     id: `demo-${theme.id}`, title: theme.title, theme: theme.id, description: theme.description,
     occasion: theme.occasion, date: i === 0 ? '2026-12-23' : `2027-0${i + 2}-18`,
-    time: null, location: 'Ort folgt', modules: i === 0 ? ['schrottwichteln'] : [],
+    time: null, duration_hours: 4, location: 'Ort folgt', modules: i === 0 ? ['schrottwichteln'] : [],
   }))
   private items: Contribution[] = [
     { id: 'demo-1', event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea', category: 'Süß', title: 'Zimtschnecken', quantity: '12 Stück', note: '', icon: null },

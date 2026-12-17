@@ -39,7 +39,7 @@ export class SupabaseStore implements Store {
   }
 
   async events(): Promise<Event[]> {
-    const { data, error } = await supabase.from('events').select('id,title,date,time,location,description,theme,occasion,modules').order('date').order('id')
+    const { data, error } = await supabase.from('events').select('id,title,date,time,duration_hours,location,description,theme,occasion,modules').order('date').order('id')
     check(error)
     return data ?? []
   }
@@ -114,9 +114,10 @@ export class SupabaseStore implements Store {
   }
 
   async saveContribution(input: ContributionInput, id?: string): Promise<void> {
+    const { event_id, ...editable } = input
     const query = id
-      ? supabase.from('contributions').update(input).eq('id', id)
-      : supabase.from('contributions').insert({ ...input, user_id: this.userId })
+      ? supabase.from('contributions').update(editable).eq('id', id)
+      : supabase.from('contributions').insert({ ...editable, event_id, user_id: this.userId })
     const { data, error } = await query.select('id').single()
     check(error)
     if (!data) throw new Error('Der Beitrag konnte nicht gespeichert werden.')

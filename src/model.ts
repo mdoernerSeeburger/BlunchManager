@@ -97,6 +97,7 @@ export interface Event {
   title: string
   date: string
   time: string | null
+  duration_hours: number
   location: string
   description: string
   theme: Theme
@@ -106,6 +107,9 @@ export interface Event {
 export type EventInput = Omit<Event, 'id'>
 
 export function calendarEvent(event: Event, createdAt = new Date()): string {
+  if (!Number.isInteger(event.duration_hours) || event.duration_hours < 1 || event.duration_hours > 2147483647) {
+    throw new Error('Die Termindauer muss eine positive ganze Stundenzahl sein.')
+  }
   const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(event.date)
   const time = event.time && /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(event.time)
   if (!date || !time) throw new Error('Für den Kalendertermin sind ein gültiges Datum und eine Uhrzeit erforderlich.')
@@ -116,6 +120,10 @@ export function calendarEvent(event: Event, createdAt = new Date()): string {
     || start.getUTCDate() !== day || start.getUTCHours() !== hour || start.getUTCMinutes() !== minute
     || start.getUTCSeconds() !== second) {
     throw new Error('Für den Kalendertermin sind ein gültiges Datum und eine Uhrzeit erforderlich.')
+  }
+  const end = new Date(start.getTime() + event.duration_hours * 60 * 60 * 1000)
+  if (Number.isNaN(end.getTime()) || end.getUTCFullYear() > 9999) {
+    throw new Error('Die Termindauer liegt außerhalb des unterstützten Kalenderbereichs.')
   }
   const format = (value: Date) => value.toISOString().slice(0, 19).replace(/[-:]/g, '')
   const text = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n')
@@ -134,7 +142,7 @@ export function calendarEvent(event: Event, createdAt = new Date()): string {
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//blunch//Mitbringplaner//DE',
     'BEGIN:VEVENT', `UID:${encodeURIComponent(event.id)}@blunch`, `DTSTAMP:${format(createdAt)}Z`,
-    `DTSTART:${format(start)}`, `DTEND:${format(new Date(start.getTime() + 4 * 60 * 60 * 1000))}`,
+    `DTSTART:${format(start)}`, `DTEND:${format(end)}`,
     `SUMMARY:${text(event.title)}`, `LOCATION:${text(event.location)}`,
     `DESCRIPTION:${text(event.description)}`, 'TRANSP:OPAQUE', 'END:VEVENT', 'END:VCALENDAR',
   ].map(fold).join('\r\n') + '\r\n'
@@ -163,6 +171,18 @@ export interface Contribution {
   icon: FoodIcon | null
 }
 export type ContributionInput = Omit<Contribution, 'id' | 'user_id' | 'display_name'>
+
+export function splitQuantity(quantity: string): { amount: string; unit: string } {
+  const match = /^(\d+(?:[.,]\d+)?)\s+(\S.*)$/.exec(quantity)
+  return match ? { amount: match[1], unit: match[2] } : { amount: quantity, unit: '' }
+}
+
+export function formatQuantity(amount: string, unit: string): string {
+  const quantity = [amount.trim(), unit.trim()].filter(Boolean).join(' ')
+  if (!amount.trim()) throw new Error('Bitte eine Menge eingeben.')
+  if (quantity.length > 40) throw new Error('Menge und Einheit dürfen zusammen höchstens 40 Zeichen lang sein.')
+  return quantity
+}
 
 export const groupings = [
   { id: 'none', label: 'Keine Gruppierung' },

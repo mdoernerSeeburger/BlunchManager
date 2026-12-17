@@ -1,4 +1,4 @@
-import { calendarEvent, categories, categoryLabel, dateLabel, escape as e, eventModules, foodIcon, foodIcons, groupContributions, groupings, nextEvent, participants, similarContributions, template, templates } from './model'
+import { calendarEvent, categories, categoryLabel, dateLabel, escape as e, eventModules, foodIcon, foodIcons, formatQuantity, groupContributions, groupings, nextEvent, participants, similarContributions, splitQuantity, template, templates } from './model'
 import type { Category, Contribution, Event, EventInput, GiftExchangeParticipant, Store } from './model'
 import { icon, table } from './illustration'
 import { DemoStore } from './demo'
@@ -14,6 +14,8 @@ const brand = `<a class="brand" href="${baseUrl()}" aria-label="blunch – Busin
     <span class="brand-explainer">Business Lunch</span>
   </span></a>`
 const selected = (a: string, b?: string) => a === b ? 'selected' : ''
+const quantityUnits = ['Stück', 'Portionen', 'Liter', 'Flaschen', 'Packungen', 'Schüsseln', 'Bleche', 'kg', 'g', 'Personen']
+const customUnit = '__custom__'
 
 function value(data: FormData, key: string, required = true): string {
   const result = String(data.get(key) ?? '').trim()
@@ -383,7 +385,7 @@ export class App {
       <p>${e(event.description)}</p>
       <div class="hero-actions">
         ${this.demo || this.invite || store.admin ? `<button class="share">${icon('link')} ${this.demo ? 'Demo-Link' : 'Einladungslink'} kopieren</button>` : ''}
-        <button class="calendar-download" ${event.time ? '' : 'disabled'}>${icon('calendar')} ${event.time ? 'Outlook-Termin · 4 Std.' : 'Outlook-Termin · Uhrzeit fehlt'}</button>
+        <button class="calendar-download" ${event.time ? '' : 'disabled'}>${icon('calendar')} ${event.time ? `Outlook-Termin · ${event.duration_hours} Std.` : 'Outlook-Termin · Uhrzeit fehlt'}</button>
         ${store.admin ? `<button class="edit-event icon-button" aria-label="Event bearbeiten" title="Event bearbeiten">${icon('edit')}</button>` : ''}
       </div>
     </div></section>
@@ -498,15 +500,23 @@ export class App {
     const style = template(event.theme)
     const activeCategory = entry?.category ?? category ?? categories[0]
     const example = style.examples[activeCategory]
+    const initialQuantity = entry ? splitQuantity(entry.quantity) : { amount: '', unit: activeCategory === 'Getränke' ? 'Liter' : 'Stück' }
+    const initialUnit = initialQuantity.unit && !quantityUnits.includes(initialQuantity.unit) ? customUnit : initialQuantity.unit
     const hint = (category: Category) => category === 'Getränke' ? 'z. B. alkoholfrei, gekühlt' : 'z. B. vegan, enthält Nüsse'
     const dialog = this.form(entry ? 'Dein Beitrag' : 'Ich bringe mit', `
       <p class="contribution-name">Dein Name: <strong>${e(this.name)}</strong></p>
       <label>Was bringst du mit?<input name="title" maxlength="80" required placeholder="${e(example.suggestion)}" value="${e(entry?.title ?? '')}"></label>
       <p class="duplicate-warning" role="status" aria-live="polite"></p>
-      <div class="form-grid"><label>Kategorie${category
+      <label>Kategorie${category
         ? `<input readonly value="${e(categoryLabel(category))}"><input type="hidden" name="category" value="${e(category)}">`
         : `<select name="category">${categories.map(item => `<option value="${e(item)}" ${selected(item, activeCategory)}>${categoryLabel(item)}</option>`).join('')}</select>`}</label>
-      <label>Menge<input name="quantity" maxlength="40" required placeholder="${e(example.amount)}" value="${e(entry?.quantity ?? '')}"></label></div>
+      <div class="form-grid">
+        <label>Menge<input name="quantity" maxlength="40" required placeholder="${e(splitQuantity(example.amount).amount)}" value="${e(initialQuantity.amount)}"></label>
+        <label>Einheit<select name="unit"><option value="" ${selected('', initialUnit)}>Ohne Einheit</option>
+          ${quantityUnits.map(unit => `<option value="${e(unit)}" ${selected(unit, initialUnit)}>${e(unit)}</option>`).join('')}
+          <option value="${customUnit}" ${selected(customUnit, initialUnit)}>Eigene Einheit …</option></select></label>
+      </div>
+      <label class="custom-unit" ${initialUnit === customUnit ? '' : 'hidden'}>Eigene Einheit<input name="custom_unit" maxlength="40" placeholder="z. B. Ring" value="${e(initialUnit === customUnit ? initialQuantity.unit : '')}" ${initialUnit === customUnit ? 'required' : 'disabled'}></label>
       <fieldset class="food-picker"><legend>Symbol <span class="optional">automatisch erkannt oder selbst auswählen</span></legend>
         <label class="food-choice automatic"><input type="radio" name="icon" value="" ${!entry?.icon ? 'checked' : ''}>
           <span>${icon(foodIcon(entry?.title ?? '', activeCategory))}<span>Automatisch</span></span></label>
@@ -522,9 +532,15 @@ export class App {
         const chosenIcon = value(data, 'icon', false)
         const food = foodIcons.find(option => option.id === chosenIcon)
         if (chosenIcon && !food) throw new Error('Bitte ein gültiges Symbol auswählen.')
+        const amount = value(data, 'quantity')
+        const chosenUnit = value(data, 'unit', false)
+        if (chosenUnit !== '' && chosenUnit !== customUnit && !quantityUnits.includes(chosenUnit)) throw new Error('Bitte eine gültige Einheit auswählen.')
+        const unit = chosenUnit === customUnit ? value(data, 'custom_unit') : chosenUnit
+        const quantity = entry && amount === initialQuantity.amount && unit === initialQuantity.unit
+          ? entry.quantity : formatQuantity(amount, unit)
         await this.store!.saveContribution({
           event_id: event.id, category, title: value(data, 'title'),
-          quantity: value(data, 'quantity'), note: value(data, 'note', false), icon: food?.id ?? null,
+          quantity, note: value(data, 'note', false), icon: food?.id ?? null,
         }, entry?.id)
         this.notice = entry ? 'Beitrag aktualisiert.' : 'Du bist dabei. Danke fürs Mitbringen!'
         this.refresh()
@@ -550,6 +566,18 @@ export class App {
     dialog.querySelectorAll<HTMLInputElement>('[name=icon]').forEach(radio => { radio.onchange = updateIcon })
     updateIcon()
     updateDuplicateWarning()
+    const unitInput = dialog.querySelector<HTMLSelectElement>('[name=unit]')!
+    const customUnitLabel = dialog.querySelector<HTMLElement>('.custom-unit')!
+    const customUnitInput = dialog.querySelector<HTMLInputElement>('[name=custom_unit]')!
+    let unitChanged = false
+    unitInput.onchange = () => {
+      unitChanged = true
+      const isCustom = unitInput.value === customUnit
+      customUnitLabel.hidden = !isCustom
+      customUnitInput.disabled = !isCustom
+      customUnitInput.required = isCustom
+      if (isCustom) customUnitInput.focus()
+    }
     const select = dialog.querySelector<HTMLSelectElement>('select[name=category]')
     if (select) select.onchange = () => {
       const category = categories.find(item => item === select.value)
@@ -559,7 +587,8 @@ export class App {
       }
       const example = style.examples[category]
       dialog.querySelector<HTMLInputElement>('[name=title]')!.placeholder = example.suggestion
-      dialog.querySelector<HTMLInputElement>('[name=quantity]')!.placeholder = example.amount
+      dialog.querySelector<HTMLInputElement>('[name=quantity]')!.placeholder = splitQuantity(example.amount).amount
+      if (!entry && !unitChanged) unitInput.value = category === 'Getränke' ? 'Liter' : 'Stück'
       dialog.querySelector<HTMLInputElement>('[name=note]')!.placeholder = hint(category)
       updateIcon()
     }
@@ -576,6 +605,7 @@ export class App {
       <label>Eventname<input name="title" required maxlength="80" value="${e(event?.title ?? initial.title)}"></label>
       <div class="form-grid"><label>Datum<input name="date" type="date" required value="${e(event?.date ?? '')}"></label>
       <label>Uhrzeit <span class="optional">optional</span><input name="time" type="time" value="${e(event?.time?.slice(0, 5) ?? '')}"></label></div>
+      <label>Dauer in Stunden<input name="duration_hours" type="number" min="1" max="2147483647" step="1" required value="${event?.duration_hours ?? 4}"></label>
       <div class="form-grid"><label>Anlass<input name="occasion" required maxlength="40" value="${e(event?.occasion ?? initial.occasion)}"></label>
       <label>Ort<input name="location" maxlength="100" placeholder="Ort folgt" value="${e(event?.location === 'Ort folgt' ? '' : event?.location ?? '')}"></label></div>
       <label>Nachricht ans Team <span class="optional">optional</span><textarea name="description" rows="3" maxlength="500">${e(event?.description ?? initial.description)}</textarea></label>
@@ -585,8 +615,13 @@ export class App {
       </fieldset>`,
       event ? 'Änderungen speichern' : 'Event anlegen', async data => {
         const theme = template(value(data, 'theme')).id
+        const durationHours = Number(value(data, 'duration_hours'))
+        if (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > 2147483647) {
+          throw new Error('Bitte eine positive ganze Stundenzahl für die Dauer eingeben.')
+        }
         const input: EventInput = {
           title: value(data, 'title'), date: value(data, 'date'), time: value(data, 'time', false) || null,
+          duration_hours: durationHours,
           occasion: value(data, 'occasion'), location: value(data, 'location', false) || 'Ort folgt',
           description: value(data, 'description', false), theme,
           modules: eventModules.filter(module => data.getAll('module').includes(module.id)).map(module => module.id),

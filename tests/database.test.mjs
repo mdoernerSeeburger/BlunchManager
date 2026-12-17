@@ -232,6 +232,9 @@ test('Profiles are self-created once, and only admins can rename them', async ()
       (event_id,user_id,display_name,category,title,quantity) values ($1,$2,'Gefälscht','Salzig','Brot','1')`, [event, users.alice]))
     await db.query(`insert into contributions (event_id,user_id,category,title,quantity)
       values ($1,$2,'Salzig','Brot','1')`, [event, users.alice])
+    await assert.rejects(db.query('update contributions set event_id=$1 where id=$2', [event, item]))
+    assert.equal((await db.query(`update contributions set category='Salzig', title='Hefezopf',
+      quantity='1 Ring', note='Frisch', icon='bread' where id=$1 returning id`, [item])).rows.length, 1)
     await db.query(`insert into gift_exchange_participants (event_id,user_id)
       values ($1,$2)`, [event, users.alice])
     assert.equal((await db.query('select display_name from gift_exchange_participants where event_id=$1 and user_id=$2', [event, users.alice])).rows[0].display_name, 'Alice')
@@ -249,6 +252,23 @@ test('Profiles are self-created once, and only admins can rename them', async ()
   await as('bob', async () => {
     assert.equal((await db.query('select display_name from contributions where user_id=$1 order by created_at limit 1', [users.alice])).rows[0].display_name, 'Alice geändert')
     assert.equal((await db.query('select display_name from gift_exchange_participants where event_id=$1 and user_id=$2', [event, users.alice])).rows[0].display_name, 'Alice geändert')
+    assert.equal((await db.query("update contributions set title='Fake' where id=$1 returning id", [item])).rows.length, 0)
+  })
+})
+
+test('Event duration migration preserves events, defaults to four hours and allows only admins to change it', async () => {
+  const migration = await readFile(new URL('../supabase/event-duration.sql', import.meta.url), 'utf8')
+  await db.exec(migration)
+  assert.equal((await db.query('select duration_hours from events where id=$1', [event])).rows[0].duration_hours, 4)
+  await as('admin', async () => {
+    await db.query('update events set duration_hours=2 where id=$1', [event])
+    await assert.rejects(db.query('update events set duration_hours=0 where id=$1', [event]))
+    await assert.rejects(db.query('update events set duration_hours=null where id=$1', [event]))
+  })
+  await db.exec(migration)
+  await as('alice', async () => {
+    assert.equal((await db.query('select duration_hours from events where id=$1', [event])).rows[0].duration_hours, 2)
+    assert.equal((await db.query('update events set duration_hours=8 where id=$1 returning id', [event])).rows.length, 0)
   })
 })
 

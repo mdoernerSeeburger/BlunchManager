@@ -10,10 +10,13 @@ Kategorie an, auch beim Wechsel im geöffneten Formular. Eigene Eingaben bleiben
 dabei unverändert.
 Beim Hinzufügen direkt in einer Kategorie ist diese fest vorgegeben. Der
 allgemeine Button „Ich bringe mit“ und das Bearbeiten erlauben die Kategorienwahl.
+Die Menge kann mit einer vorgeschlagenen oder frei eingegebenen Einheit wie
+„Ring“ erfasst werden. Bisherige Freitext-Mengen bleiben erhalten.
 
-Mit **Outlook-Termin** lässt sich eine Kalenderdatei (.ics) für vier Stunden
-herunterladen und in Outlook öffnen. Voraussetzung ist eine von der Orga
-eingetragene Startzeit. Der Termin verwendet die lokale Zeitzone des Kalenders;
+Mit **Outlook-Termin** lässt sich eine Kalenderdatei (.ics) herunterladen und in
+Outlook öffnen. Die Orga stellt die Dauer in ganzen Stunden im Event ein;
+voreingestellt sind vier Stunden. Voraussetzung ist eine eingetragene Startzeit.
+Der Termin verwendet die lokale Zeitzone des Kalenders;
 Änderungen am Event aktualisieren heruntergeladene Termine nicht automatisch.
 
 Beiträge zeigen Lebensmittel-Symbole, etwa Fisch, Fleisch, Brot, Gemüse oder Dips.
@@ -67,6 +70,10 @@ schreibgeschützte Profile für Teilnehmende ein und synchronisiert spätere
 Namensänderungen der Orga mit bereits vorhandenen Einträgen. Teilnehmende wählen
 ihren Namen einmal beim ersten Beitritt; danach kann ihn nur die Orga ändern.
 
+Für die einstellbare Eventdauer vor Veröffentlichung der App
+[supabase/event-duration.sql](./supabase/event-duration.sql) ausführen.
+Bestehende Events behalten alle Daten und erhalten vier Stunden als Startwert.
+
 Für das optionale Schrottwichteln zusätzlich
 [supabase/schrottwichteln.sql](./supabase/schrottwichteln.sql) ausführen. Die
 Migration aktiviert das Modul beim bestehenden WeihnachtsBlunch; danach kann die
@@ -95,6 +102,7 @@ Anschließend [supabase/schrottwichteln.sql](./supabase/schrottwichteln.sql)
 ausführen, um das optionale Event-Modul einzurichten und beim WeihnachtsBlunch
 zu aktivieren. Zum Schluss [supabase/admin-names.sql](./supabase/admin-names.sql)
 ausführen, damit die Profile und Admin-Namensverwaltung verfügbar sind.
+Danach [supabase/event-duration.sql](./supabase/event-duration.sql) ausführen.
 
 ### 2. Teilnehmer ohne Login
 
