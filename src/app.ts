@@ -16,6 +16,9 @@ const brand = `<a class="brand" href="${baseUrl()}" aria-label="blunch – Busin
 const selected = (a: string, b?: string) => a === b ? 'selected' : ''
 const quantityUnits = ['Stück', 'Portionen', 'Liter', 'Flaschen', 'Packungen', 'Schüsseln', 'Bleche', 'kg', 'g', 'Personen']
 const customUnit = '__custom__'
+const snowfall = `<div class="snowfall" aria-hidden="true">${Array.from({ length: 24 }, (_, i) =>
+  `<span style="left:${(i * 37 + 3) % 100}%;font-size:${10 + i % 4 * 3}px;--drift:${i % 2 ? 35 : -35}px;animation-duration:${10 + i % 7}s;animation-delay:-${i * 3 % 16}s">${['❄', '❅', '❆'][i % 3]}</span>`
+).join('')}</div>`
 
 function value(data: FormData, key: string, required = true): string {
   const result = String(data.get(key) ?? '').trim()
@@ -269,6 +272,7 @@ export class App {
     this.currentContributions = entries
     const style = template(event?.theme ?? 'winter')
     this.root.innerHTML = `<div class="shell" style="--deep:${style.deep};--accent:${style.color}">
+      ${event?.theme === 'winter' ? snowfall : ''}
       ${this.demo ? `<aside class="demo-banner"><span>Design-Demo · Beispieldaten · Änderungen nur bis zum Neuladen</span><label>Rolle <select aria-label="Demo-Rolle"><option ${store.admin ? 'selected' : ''}>Orga</option><option ${!store.admin ? 'selected' : ''}>Team</option></select></label><a href="${baseUrl()}">Zur echten Tischrunde ${icon('arrow')}</a></aside>` : ''}
       <header>${brand}
         <nav><label class="event-switch">${icon('calendar')} Events ${icon('down')}<select aria-label="Event wechseln">
@@ -399,7 +403,7 @@ export class App {
   private giftExchangeCard(giftExchange: GiftExchangeParticipant[]): string {
     const joined = giftExchange.some(item => item.user_id === this.store!.userId)
     return `<section class="gift-exchange-card">
-      <div class="gift-exchange-intro"><span class="kicker">${icon('gift')} Optionales Event-Modul</span>
+      <div class="gift-exchange-intro"><span class="kicker">${icon('gift')} Optional</span>
         <h2>Schrottwichteln</h2>
         <p>Trag dich ein, wenn du mitmachen möchtest. Die Geschenk-Zuordnung wird später ausgelost.</p>
         <h3 class="gift-exchange-rules-title">Geschenkregeln</h3>

@@ -5,6 +5,9 @@ Orga, Beiträge in Süß, Herzhaft und Getränke sowie optionale Event-Module.
 **WeihnachtsBlunch am 23.12.2026** ist als erstes Event vorbereitet; Uhrzeit und
 Ort bleiben offen.
 
+Bei Winter-Events fallen dekorative Schneeflocken. Bei aktivierter Einstellung
+für reduzierte Bewegung werden sie nicht angezeigt.
+
 Die Eingabebeispiele für Mitbringsel und Menge passen sich an Layout und
 Kategorie an, auch beim Wechsel im geöffneten Formular. Eigene Eingaben bleiben
 dabei unverändert.
