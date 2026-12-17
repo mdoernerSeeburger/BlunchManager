@@ -60,9 +60,27 @@ export class SupabaseStore implements Store {
 
   async setGiftExchangeParticipation(eventId: string, displayName: string, participates: boolean): Promise<void> {
     if (participates) {
-      const { error } = await supabase.from('gift_exchange_participants').upsert({
+      const participants = supabase.from('gift_exchange_participants')
+      const updateName = async () => {
+        const { data, error } = await participants.update({ display_name: displayName })
+          .eq('event_id', eventId).eq('user_id', this.userId).select('user_id').maybeSingle()
+        check(error)
+        if (!data) throw new Error('Deine bestehende Schrottwichtel-Zusage wurde nicht gefunden.')
+      }
+      const { data: existing, error: selectError } = await participants.select('user_id')
+        .eq('event_id', eventId).eq('user_id', this.userId).maybeSingle()
+      check(selectError)
+      if (existing) {
+        await updateName()
+        return
+      }
+      const { error } = await participants.insert({
         event_id: eventId, user_id: this.userId, display_name: displayName,
-      }, { onConflict: 'event_id,user_id' })
+      })
+      if (error?.code === '23505') {
+        await updateName()
+        return
+      }
       check(error)
     } else {
       const { error } = await supabase.from('gift_exchange_participants').delete()

@@ -178,6 +178,9 @@ test('Schrottwichteln is enabled for Christmas, stores one choice per user and e
   await as('alice', async () => {
     await db.query(`insert into gift_exchange_participants (event_id,user_id,display_name)
       values ($1,$2,'Alice')`, [event, users.alice])
+    await assert.rejects(db.query(`insert into gift_exchange_participants (event_id,user_id,display_name)
+      values ($1,$2,'Alice neu') on conflict (event_id,user_id) do update set
+      event_id=excluded.event_id,user_id=excluded.user_id,display_name=excluded.display_name`, [event, users.alice]))
     await db.query(`insert into gift_exchange_participants (event_id,user_id,display_name)
       values ($1,$2,'Alice neu') on conflict (event_id,user_id)
       do update set display_name=excluded.display_name`, [event, users.alice])
