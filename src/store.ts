@@ -12,6 +12,9 @@ export function check(error: { message: string; code?: string } | null): void {
   if (error.code === 'PGRST205' || error.code === '42883') {
     throw new Error('Die Datenbank ist noch nicht eingerichtet. Bitte zuerst die SQL-Datei aus dem Repository in Supabase ausführen.')
   }
+  if (error.code === '42703' || error.code === 'PGRST204') {
+    throw new Error('Das Datenbankschema ist nicht aktuell. Bitte die ausstehenden SQL-Migrationen aus dem Repository in Supabase ausführen.')
+  }
   if (error.code === '42501') throw new Error('Dafür fehlt die Berechtigung. Bitte den Einladungslink öffnen oder als Admin anmelden.')
   throw new Error(error.message)
 }
@@ -43,7 +46,7 @@ export class SupabaseStore implements Store {
 
   async contributions(eventId: string): Promise<Contribution[]> {
     const { data, error } = await supabase.from('contributions')
-      .select('id,event_id,user_id,display_name,category,title,quantity,note').eq('event_id', eventId).order('created_at')
+      .select('id,event_id,user_id,display_name,category,title,quantity,note,icon').eq('event_id', eventId).order('created_at')
     check(error)
     return data ?? []
   }

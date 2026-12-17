@@ -82,6 +82,27 @@ test('Two invited browsers share contributions but only the owner can edit', asy
   })
 })
 
+test('Icon migration preserves contributions and shares overrides with owner-only editing', async () => {
+  const migration = await readFile(new URL('../supabase/food-icons.sql', import.meta.url), 'utf8')
+  await db.exec(migration)
+  await db.exec(migration)
+  await as('bob', async () => {
+    assert.equal((await db.query('select icon from contributions where id=$1', [item])).rows[0].icon, null)
+    assert.equal((await db.query("update contributions set icon='fish' where id=$1 returning id", [item])).rows.length, 0)
+  })
+  await as('alice', async () => {
+    await assert.rejects(db.query("update contributions set icon='unknown' where id=$1", [item]))
+    await db.query("update contributions set icon='bread' where id=$1", [item])
+  })
+  await as('bob', async () => {
+    assert.equal((await db.query('select icon from contributions where id=$1', [item])).rows[0].icon, 'bread')
+  })
+  await as('alice', async () => {
+    await db.query('update contributions set icon=null where id=$1', [item])
+    assert.equal((await db.query('select icon,quantity from contributions where id=$1', [item])).rows[0].quantity, '24 Stück')
+  })
+})
+
 test('Only a non-anonymous admin can create events, share invites and moderate', async () => {
   await as('admin', async () => {
     assert.equal((await db.query('select token from invitations')).rows[0].token, invite)

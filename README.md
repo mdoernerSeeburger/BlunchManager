@@ -10,6 +10,20 @@ dabei unverändert.
 Beim Hinzufügen direkt in einer Kategorie ist diese fest vorgegeben. Der
 allgemeine Button „Ich bringe mit“ und das Bearbeiten erlauben die Kategorienwahl.
 
+Beiträge zeigen Lebensmittel-Symbole, etwa Fisch, Fleisch, Brot, Gemüse oder Dips.
+Die Erkennung läuft lokal anhand des Beitragsnamens (Regex); unbekannte Namen
+bekommen das Standardsymbol ihrer Kategorie. Im Formular kann man ein Symbol
+fest auswählen oder zu **Automatisch** zurückkehren. Die manuelle Wahl wird für
+alle Teilnehmer gespeichert und bleibt bei Namensänderungen bestehen.
+Die Symbole sind keine verlässlichen Allergen- oder Ernährungshinweise.
+
+## Bestehende Installation aktualisieren
+
+Vor dem Veröffentlichen der Icon-Version einmal
+[supabase/food-icons.sql](./supabase/food-icons.sql) im Supabase SQL Editor
+ausführen. Das ergänzt nur das optionale Symbolfeld und dessen Schreibrecht;
+vorhandene Beiträge bleiben erhalten und nutzen automatisch die Erkennung.
+
 ## Einmalige Einrichtung
 
 Die Anmeldung bei supabase.com über GitHub ist nur der Verwaltungszugang. Sie
@@ -21,6 +35,7 @@ Im Projekt `uouyerhkwsxndplurdua` den **SQL Editor → New query** öffnen.
 Den gesamten Inhalt von [supabase/setup.sql](./supabase/setup.sql) einfügen und
 **Run** wählen. Die Datei ist eine einmalige Migration und soll nicht erneut
 auf eine bereits eingerichtete Datenbank angewendet werden.
+Anschließend auch [supabase/food-icons.sql](./supabase/food-icons.sql) ausführen.
 
 ### 2. Teilnehmer ohne Login
 

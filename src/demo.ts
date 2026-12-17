@@ -10,10 +10,10 @@ export class DemoStore implements Store {
     time: null, location: 'Ort folgt',
   }))
   private items: Contribution[] = [
-    { id: 'demo-1', event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea', category: 'Süß', title: 'Zimtschnecken', quantity: '12 Stück', note: '' },
-    { id: 'demo-2', event_id: 'demo-winter', user_id: 'demo-noah', display_name: 'Noah', category: 'Salzig', title: 'Käseplatte', quantity: 'für 6', note: 'Vegetarisch' },
-    { id: 'demo-3', event_id: 'demo-winter', user_id: 'demo-kim', display_name: 'Kim', category: 'Getränke', title: 'Apfelpunsch', quantity: '3 Liter', note: 'Alkoholfrei' },
-    { id: 'demo-4', event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea', category: 'Salzig', title: 'Laugenbrezeln', quantity: '10 Stück', note: '' },
+    { id: 'demo-1', event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea', category: 'Süß', title: 'Zimtschnecken', quantity: '12 Stück', note: '', icon: null },
+    { id: 'demo-2', event_id: 'demo-winter', user_id: 'demo-noah', display_name: 'Noah', category: 'Salzig', title: 'Käseplatte', quantity: 'für 6', note: 'Vegetarisch', icon: null },
+    { id: 'demo-3', event_id: 'demo-winter', user_id: 'demo-kim', display_name: 'Kim', category: 'Getränke', title: 'Apfelpunsch', quantity: '3 Liter', note: 'Alkoholfrei', icon: null },
+    { id: 'demo-4', event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea', category: 'Salzig', title: 'Laugenbrezeln', quantity: '10 Stück', note: '', icon: null },
   ]
 
   async events() { return this.rows.toSorted((a, b) => a.date.localeCompare(b.date)) }

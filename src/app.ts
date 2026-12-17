@@ -1,4 +1,4 @@
-import { categories, dateLabel, escape as e, nextEvent, participants, template, templates } from './model'
+import { categories, dateLabel, escape as e, foodIcon, foodIcons, nextEvent, participants, template, templates } from './model'
 import type { Category, Contribution, Event, EventInput, Store } from './model'
 import { icon, table } from './illustration'
 import { DemoStore } from './demo'
@@ -275,7 +275,7 @@ export class App {
       const icons = ['cake', 'bread', 'glass'] as const
       return `<section class="category category-${i}"><h3><span>${icon(icons[i]!)}</span>${category}<small>${items.length}</small></h3>
         <div class="category-body">${items.length ? items.map(item => `<article>
-          <div class="item-title"><h4>${e(item.title)}</h4><span class="quantity">${e(item.quantity)}</span></div>
+          <div class="item-title"><h4><span class="food-icon" role="img" aria-label="${foodIcons.find(option => option.id === foodIcon(item.title, item.category, item.icon))!.label}">${icon(foodIcon(item.title, item.category, item.icon))}</span>${e(item.title)}</h4><span class="quantity">${e(item.quantity)}</span></div>
           ${item.note ? `<p class="item-note">${e(item.note)}</p>` : ''}
           <div class="who"><span class="avatar avatar-${item.display_name.charCodeAt(0) % 4}">${initials(item.display_name)}</span>
             <span>${e(item.display_name)}${item.user_id === this.store!.userId ? ' <span class="you">· Du</span>' : ''}</span>
@@ -334,21 +334,44 @@ export class App {
         ? `<input name="category" readonly value="${e(category)}">`
         : `<select name="category">${categories.map(item => `<option ${selected(item, activeCategory)}>${item}</option>`).join('')}</select>`}</label>
       <label>Menge<input name="quantity" maxlength="40" required placeholder="${e(example.amount)}" value="${e(entry?.quantity ?? '')}"></label></div>
+      <fieldset class="food-picker"><legend>Symbol <span class="optional">automatisch erkannt oder selbst auswählen</span></legend>
+        <label class="food-choice automatic"><input type="radio" name="icon" value="" ${!entry?.icon ? 'checked' : ''}>
+          <span>${icon(foodIcon(entry?.title ?? '', activeCategory))}<span>Automatisch</span></span></label>
+        ${foodIcons.map(option => `<label class="food-choice"><input type="radio" name="icon" value="${option.id}" ${entry?.icon === option.id ? 'checked' : ''}>
+          <span>${icon(option.id)}<span>${option.label}</span></span></label>`).join('')}
+      </fieldset>
+      <p class="fine icon-preview" role="status" aria-live="polite"></p>
       <label>Hinweis <span class="optional">optional</span><input name="note" maxlength="140" placeholder="${e(hint(activeCategory))}" value="${e(entry?.note ?? '')}"></label>`,
       entry ? 'Änderungen speichern' : 'Bin dabei!', async data => {
         const chosen = value(data, 'category')
         const category = categories.find(item => item === chosen)
         if (!category) throw new Error('Bitte eine gültige Kategorie auswählen.')
+        const chosenIcon = value(data, 'icon', false)
+        const food = foodIcons.find(option => option.id === chosenIcon)
+        if (chosenIcon && !food) throw new Error('Bitte ein gültiges Symbol auswählen.')
         const name = value(data, 'name')
         await this.store!.saveContribution({
           event_id: event.id, display_name: name, category, title: value(data, 'title'),
-          quantity: value(data, 'quantity'), note: value(data, 'note', false),
+          quantity: value(data, 'quantity'), note: value(data, 'note', false), icon: food?.id ?? null,
         }, entry?.id)
         this.name = name
         if (!this.demo) localStorage.setItem('blunch.name', name)
         this.notice = entry ? 'Beitrag aktualisiert.' : 'Du bist dabei. Danke fürs Mitbringen!'
         this.refresh()
       })
+    const title = dialog.querySelector<HTMLInputElement>('[name=title]')!
+    const updateIcon = () => {
+      const currentCategory = categories.find(item => item === dialog.querySelector<HTMLInputElement | HTMLSelectElement>('[name=category]')!.value)!
+      const choice = dialog.querySelector<HTMLInputElement>('[name=icon]:checked')!.value
+      const override = foodIcons.find(option => option.id === choice)?.id ?? null
+      const automatic = foodIcon(title.value, currentCategory)
+      const current = foodIcons.find(option => option.id === foodIcon(title.value, currentCategory, override))!
+      dialog.querySelector('.automatic > span')!.innerHTML = `${icon(automatic)}<span>Automatisch</span>`
+      dialog.querySelector('.icon-preview')!.innerHTML = `${icon(current.id)} ${override ? 'Selbst gewählt' : 'Automatisch erkannt'}: ${current.label}`
+    }
+    title.oninput = updateIcon
+    dialog.querySelectorAll<HTMLInputElement>('[name=icon]').forEach(radio => { radio.onchange = updateIcon })
+    updateIcon()
     const select = dialog.querySelector<HTMLSelectElement>('select[name=category]')
     if (select) select.onchange = () => {
       const category = categories.find(item => item === select.value)
@@ -360,6 +383,7 @@ export class App {
       dialog.querySelector<HTMLInputElement>('[name=title]')!.placeholder = example.suggestion
       dialog.querySelector<HTMLInputElement>('[name=quantity]')!.placeholder = example.amount
       dialog.querySelector<HTMLInputElement>('[name=note]')!.placeholder = hint(category)
+      updateIcon()
     }
   }
 

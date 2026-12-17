@@ -47,6 +47,44 @@ export type Theme = typeof templates[number]['id']
 export const categories = ['Süß', 'Salzig', 'Getränke'] as const
 export type Category = typeof categories[number]
 
+export const foodIcons = [
+  { id: 'fish', label: 'Fisch' },
+  { id: 'meat', label: 'Fleisch' },
+  { id: 'bread', label: 'Brot & Gebäck' },
+  { id: 'vegetables', label: 'Gemüse & Salat' },
+  { id: 'dip', label: 'Dips & Aufstriche' },
+  { id: 'cheese', label: 'Käse' },
+  { id: 'fruit', label: 'Obst' },
+  { id: 'cake', label: 'Süßes & Dessert' },
+  { id: 'pizza', label: 'Pizza' },
+  { id: 'glass', label: 'Getränke' },
+  { id: 'coffee', label: 'Kaffee & Tee' },
+  { id: 'bowl', label: 'Sonstiges' },
+] as const
+export type FoodIcon = typeof foodIcons[number]['id']
+
+const foodRules: readonly (readonly [FoodIcon, RegExp])[] = [
+  ['dip', /dip|humm?us|houmous|tzatziki|tsatsiki|zaziki|guacamole|aufstrich|pesto|salsa|aioli|sauce|sosse/],
+  ['glass', /wasser(?!melone)|saft|saefte|limonade|limo\b|punsch|bowle|sekt|(?<!sch)wein(?!traub)|bier|prosecco|cocktail|smoothie|eistee|cola|drink/],
+  ['coffee', /kaffee|coffee|cappuccino|espresso|latte ?macchiato|caffe ?latte|kakao|trinkschokolade|heisse schokolade|schokolade zum trinken|(?:^|[^a-z])(?:tee|latte)(?:$|[^a-z])|krautertee|fruchtetee|gruntee|schwarztee/],
+  ['cake', /kuchen|torte|muffin|cookie|keks|platzchen|plaetzchen|zimtschnecke|tiramisu|pudding|dessert|schoko|brownie|waffel|pancake|croissant|eiscreme|eistorte|speiseeis|(?:^|[^a-z])eis(?:$|[^a-z])/],
+  ['pizza', /pizza|pizzateig|pizzabelag|flammkuchen/],
+  ['vegetables', /vegan|vegetar|fleischlos|tofu|seitan/],
+  ['fish', /fisch|lachs|thunfisch|tuna|hering|matjes|forelle|garnele|shrimp|krabbe|sushi|makrele|kabeljau/],
+  ['meat', /fleisch|wurst|wurstchen|wuerstchen|schinken|salami|speck|bacon|frikadelle|bulette|hack|hahnchen|haehnchen|huhn|chicken|pute|steak|rind|schwein|schnitzel/],
+  ['cheese', /k(?:a|ae)se|cheese|mozzarella|feta|gouda|brie|camembert/],
+  ['fruit', /obst|frucht|fruchte|melone|beere|traube|apfel|banane|ananas|mango|birne|kiwi|orange|mandarine/],
+  ['vegetables', /gem(?:u|ue)se|salat|tomate|gurke|paprika|karotte|mohre|moehre|brokkoli|zucchini|aubergine|oliven|couscous|falafel/],
+  ['bread', /brot|br(?:o|oe)tchen|baguette|brezel|pretzel|laugen|semmel|ciabatta|focaccia|toast|wrap|sandwich/],
+]
+
+export function foodIcon(title: string, category: Category, override: FoodIcon | null = null): FoodIcon {
+  if (override) return override
+  const normalized = title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss')
+  return foodRules.find(([, pattern]) => pattern.test(normalized))?.[0]
+    ?? (category === 'Getränke' ? 'glass' : category === 'Süß' ? 'cake' : 'bowl')
+}
+
 export interface Event {
   id: string
   title: string
@@ -67,6 +105,7 @@ export interface Contribution {
   title: string
   quantity: string
   note: string
+  icon: FoodIcon | null
 }
 export type ContributionInput = Omit<Contribution, 'id' | 'user_id'>
 
