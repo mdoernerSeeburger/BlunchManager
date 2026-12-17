@@ -154,6 +154,10 @@ export interface GiftExchangeParticipant {
   display_name: string
   joined_at: string
 }
+export interface EventParticipant {
+  user_id: string
+  display_name: string
+}
 export interface Profile {
   user_id: string
   display_name: string
@@ -218,6 +222,8 @@ export interface Store {
   admin: boolean
   events(): Promise<Event[]>
   contributions(eventId: string): Promise<Contribution[]>
+  visitedEventIds(): Promise<string[]>
+  visitEvent(eventId: string): Promise<EventParticipant[]>
   profile(): Promise<Profile | null>
   profiles(): Promise<Profile[]>
   saveProfile(userId: string, displayName: string): Promise<void>
@@ -237,6 +243,18 @@ export function template(id: string) {
 export function dateLabel(date: string): string {
   return new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
     .format(new Date(`${date}T12:00:00`))
+}
+
+export function berlinDate(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now)
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)!.value
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+export function eventExpired(date: string, today: string): boolean {
+  return date < today
 }
 
 export function escape(value: string): string {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { calendarEvent, escape, foodIcon, formatQuantity, groupContributions, nextEvent, participants, similarContributions, splitQuantity } from '../src/model.ts'
+import { berlinDate, calendarEvent, escape, eventExpired, foodIcon, formatQuantity, groupContributions, nextEvent, participants, similarContributions, splitQuantity } from '../src/model.ts'
 
 test('Two contributions by one browser are one participant, equal names in different browsers are two', () => {
   assert.equal(participants([{ user_id: 'a', display_name: 'Kim' }, { user_id: 'a', display_name: 'Kim' }]), 1)
@@ -14,6 +14,15 @@ test('Default event selection prefers the next event and does not silently repla
 })
 test('Names and user input are escaped before rendering', () => {
   assert.equal(escape('<img src=x onerror="x">&\''), '&lt;img src=x onerror=&quot;x&quot;&gt;&amp;&#39;')
+})
+
+test('Events expire after the calendar day in Berlin, including daylight saving time', () => {
+  assert.equal(berlinDate(new Date('2026-12-23T22:59:00Z')), '2026-12-23')
+  assert.equal(berlinDate(new Date('2026-12-23T23:00:00Z')), '2026-12-24')
+  assert.equal(berlinDate(new Date('2027-06-23T22:00:00Z')), '2027-06-24')
+  assert.equal(eventExpired('2026-12-23', '2026-12-23'), false)
+  assert.equal(eventExpired('2026-12-23', '2026-12-24'), true)
+  assert.equal(eventExpired('2026-12-24', '2026-12-23'), false)
 })
 
 test('Outlook calendar event lasts four hours across midnight and escapes event text', () => {

@@ -1,5 +1,5 @@
-import { calendarEvent, categories, categoryLabel, dateLabel, escape as e, eventModules, foodIcon, foodIcons, formatQuantity, groupContributions, groupings, nextEvent, participants, similarContributions, splitQuantity, template, templates } from './model'
-import type { Category, Contribution, Event, EventInput, GiftExchangeParticipant, Store } from './model'
+import { berlinDate, calendarEvent, categories, categoryLabel, dateLabel, escape as e, eventExpired, eventModules, foodIcon, foodIcons, formatQuantity, groupContributions, groupings, participants, similarContributions, splitQuantity, template, templates } from './model'
+import type { Category, Contribution, Event, EventInput, EventParticipant, GiftExchangeParticipant, Store } from './model'
 import { icon, table } from './illustration'
 import { DemoStore } from './demo'
 import { check, supabase, SupabaseStore } from './store'
@@ -44,18 +44,26 @@ export class App {
   start(): void {
     if (new URLSearchParams(location.search).get('demo') === '1') {
       this.demo = new DemoStore()
-      this.store = this.demo
       this.name ||= 'Alex'
       this.demo.userName = this.name
       this.hasProfile = true
+    }
+    if (!hash().get('event')) {
+      this.landing()
+    } else if (this.demo) {
+      this.store = this.demo
       this.refresh()
     } else {
       this.boot().catch(error => this.landing(errorText(error)))
     }
     window.addEventListener('hashchange', () => {
-      if (hash().get('invite') !== this.invite) {
+      if (!hash().get('event')) {
         this.invite = hash().get('invite')
-        this.boot().catch(error => this.landing(errorText(error)))
+        this.landing()
+      } else if (hash().get('invite') !== this.invite || !this.store) {
+        this.invite = hash().get('invite')
+        if (this.demo) { this.store = this.demo; this.refresh() }
+        else this.boot().catch(error => this.landing(errorText(error)))
       } else if (this.store) this.refresh()
     })
     window.addEventListener('focus', () => {
@@ -86,6 +94,7 @@ export class App {
 
   private landing(error = ''): void {
     this.store = null
+    this.revision++
     this.root.innerHTML = `<div class="shell landing">
       <header>${brand}<button class="outline admin-open">${icon('lock')} Orga-Zugang</button></header>
       <main>
@@ -99,17 +108,18 @@ export class App {
           <p>Ein Name genügt. Trag ein, was du mitbringst –<br>den Rest macht ihr gemeinsam.</p>
           <div class="mini-categories">${categories.map(category => `<span>${categoryLabel(category)}</span>`).join('')}</div></div>
           <div class="join-card">
-            ${this.invite ? `<form class="join-form"><label>Wie heißt du?<input name="name" autocomplete="given-name" maxlength="50" required placeholder="Dein Name" value="${e(this.name)}"></label>
-              <p class="fine">Beim ersten Beitritt legst du deinen Namen fest. Danach kann ihn nur die Orga ändern.</p>
+            ${this.invite && hash().get('event') ? `<form class="join-form"><label>Wie heißt du?<input name="name" autocomplete="given-name" maxlength="50" required placeholder="Dein Name" value="${e(this.name)}"></label>
+              <p class="fine">Beim ersten Beitritt legst du deinen Namen fest. Danach kann ihn nur die Orga ändern. Beim Öffnen eines Events erscheinst du automatisch in dessen Namensliste.</p>
               <button class="primary" type="submit">Zur Tischrunde ${icon('arrow')}</button>
               <p class="fine">Kein Passwort, keine E-Mail. Eigene Beiträge werden diesem Browser zugeordnet.</p></form>`
-              : `<h3>Dein Platz ist reserviert.</h3><p>Öffne den Einladungslink aus eurem Teams-Chat. So bleibt eure Mitbringliste unter euch.</p>
-              <button class="primary admin-open">${icon('lock')} Eventstudio öffnen</button>`}
+              : `<h3>Dein Platz ist reserviert.</h3><p>Öffne den Event-Einladungslink aus eurem Teams-Chat. So bleibt eure Mitbringliste unter euch.</p>`}
             <p class="error" role="alert">${e(error)}</p>
           </div>
         </section>
-        <div class="landing-footer"><span>Für Brunch, Lunch & alles dazwischen.</span><a href="${baseUrl()}?demo=1">Erst mal umschauen ${icon('arrow')}</a></div>
+        ${!hash().get('event') ? '<section class="saved-events" aria-label="Deine Events"></section>' : ''}
+        <div class="landing-footer"><span>Für Brunch, Lunch & alles dazwischen.</span></div>
       </main><dialog></dialog></div>`
+    if (!hash().get('event')) void this.loadVisitedEvents()
     this.root.querySelectorAll<HTMLButtonElement>('.admin-open').forEach(button => { button.onclick = () => this.adminLogin() })
     const form = this.root.querySelector<HTMLFormElement>('.join-form')
     if (form) form.onsubmit = event => {
@@ -130,6 +140,38 @@ export class App {
         this.name = name
         await this.boot()
       })
+    }
+  }
+
+  private async loadVisitedEvents(): Promise<void> {
+    const target = this.root.querySelector<HTMLElement>('.saved-events')
+    if (!target) return
+    try {
+      let store: Store
+      if (this.demo) {
+        store = this.demo
+      } else {
+        const { data: { session }, error } = await supabase.auth.getSession()
+        check(error)
+        if (!session) return
+        const current = new SupabaseStore(session)
+        if (!await current.initialize(null)) return
+        store = current
+      }
+      const [events, visited] = await Promise.all([store.events(), store.visitedEventIds()])
+      if (!target.isConnected || !visited.length) return
+      const today = berlinDate()
+      const matching = events.filter(event => visited.includes(event.id))
+      if (!matching.length) return
+      target.innerHTML = `<h2>Deine Events</h2><ul>${matching.map(event => {
+        const expired = eventExpired(event.date, today)
+        const label = `${e(event.title)} · ${dateLabel(event.date)}${expired ? ' · Abgelaufen' : ''}`
+        return expired && !store.admin
+          ? `<li><span class="saved-event expired" aria-disabled="true">${label}</span></li>`
+          : `<li><a class="saved-event${expired ? ' expired' : ''}" href="#event=${encodeURIComponent(event.id)}">${label}</a></li>`
+      }).join('')}</ul>`
+    } catch (failure) {
+      if (target.isConnected) target.innerHTML = `<p class="error" role="alert">Deine Events konnten nicht geladen werden: ${e(errorText(failure))}</p>`
     }
   }
 
@@ -196,7 +238,7 @@ export class App {
     }
     const dialog = this.form('Schön, dass du dabei bist.', `<label>Dein Name<input name="name" required maxlength="50" autocomplete="given-name" placeholder="Wie heißt du?" value="${e(this.name)}"></label>
       <p class="fine">${initial
-        ? 'Beim ersten Beitritt legst du deinen Namen fest. Danach kann ihn nur die Orga ändern.'
+        ? 'Beim ersten Beitritt legst du deinen Namen fest. Danach kann ihn nur die Orga ändern. Beim Öffnen eines Events erscheinst du automatisch in dessen Namensliste.'
         : 'Änderungen an deinem Namen werden für deine Beiträge und Zusagen übernommen.'}</p>`, 'Speichern', async data => {
       const name = value(data, 'name')
       await this.store!.saveProfile(this.store!.userId, name)
@@ -261,13 +303,16 @@ export class App {
     if (!store) return
     const version = ++this.revision
     const events = await store.events()
-    const now = new Date()
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    const event = nextEvent(events, hash().get('event'), today)
-    const [entries, giftExchange] = event ? await Promise.all([
+    const eventId = hash().get('event')
+    const chosenEvent = eventId ? events.find(item => item.id === eventId) : undefined
+    const today = berlinDate()
+    const expired = !!chosenEvent && eventExpired(chosenEvent.date, today) && !store.admin
+    const event = expired ? undefined : chosenEvent
+    const [entries, giftExchange, eventParticipants] = event ? await Promise.all([
       store.contributions(event.id),
       event.modules.includes('schrottwichteln') ? store.giftExchangeParticipants(event.id) : Promise.resolve([]),
-    ]) : [[], []]
+      this.hasProfile ? store.visitEvent(event.id) : Promise.resolve([]),
+    ]) : [[], [], []]
     if (version !== this.revision) return
     this.currentContributions = entries
     const style = template(event?.theme ?? 'winter')
@@ -277,13 +322,13 @@ export class App {
       <header>${brand}
         <nav><label class="event-switch">${icon('calendar')} Events ${icon('down')}<select aria-label="Event wechseln">
           ${!event ? '<option disabled selected>Event wählen</option>' : ''}
-          ${events.map(item => `<option value="${e(item.id)}" ${selected(item.id, event?.id)}>${e(item.title)} · ${dateLabel(item.date)}</option>`).join('')}</select></label>
+          ${events.map(item => `<option value="${e(item.id)}" ${selected(item.id, event?.id)} ${!store.admin && eventExpired(item.date, today) ? 'disabled' : ''}>${e(item.title)} · ${dateLabel(item.date)}${eventExpired(item.date, today) ? ' · Abgelaufen' : ''}</option>`).join('')}</select></label>
           ${store.admin ? `<button class="outline create">${icon('plus')} Neues Event</button>
             <button class="outline manage-names">${icon('users')} Namen verwalten</button>` : ''}
           <button class="profile" aria-label="Namen ändern" title="${e(this.name || 'Name eingeben')}"><span class="avatar">${initials(this.name || '?')}</span><span>${e(this.name || 'Dein Name')}</span></button>
           ${store.admin && !this.demo ? `<button class="icon-button logout" title="Orga abmelden" aria-label="Orga abmelden">${icon('logout')}</button>` : ''}</nav>
       </header><main>
-      ${event ? this.eventView(event, entries, giftExchange) : `<section class="empty"><span class="kicker">Eine neue Runde?</span><h1>${events.length ? 'Event nicht gefunden.' : 'Noch kein Event angelegt.'}</h1><p>${events.length ? 'Wähle oben ein anderes Event.' : 'Die Orga kann das erste Event über „Neues Event“ anlegen.'}</p></section>`}
+      ${event ? this.eventView(event, entries, giftExchange, eventParticipants) : `<section class="empty"><span class="kicker">Eine neue Runde?</span><h1>${expired ? 'Dieses Event ist abgelaufen.' : !events.length ? 'Noch kein Event angelegt.' : eventId ? 'Event nicht gefunden.' : 'Event auswählen.'}</h1><p>${expired ? 'Abgelaufene Events können nur von der Orga geöffnet werden.' : !events.length ? 'Die Orga kann das erste Event über „Neues Event“ anlegen.' : eventId ? 'Wähle oben ein anderes Event.' : 'Wähle oben ein Event aus oder lege ein neues an.'}</p></section>`}
       <div class="notice${this.notice ? ' visible' : ''}" role="status">${e(this.notice)}</div>
       ${event ? `<div class="contribution-display">${this.list(entries)}</div>` : ''}
       ${store.admin ? `<section class="eventstudio"><div><span class="kicker">${icon('lock')} Nur für die Orga</span><h2>Platz für die nächste Runde.</h2><p>Sechs fertige Looks. Ein paar Details. Fertig ist euer Event.</p></div><button class="outline create">${icon('plus')} Event anlegen</button></section>` : ''}
@@ -378,7 +423,7 @@ export class App {
     }
   }
 
-  private eventView(event: Event, entries: Contribution[], giftExchange: GiftExchangeParticipant[]): string {
+  private eventView(event: Event, entries: Contribution[], giftExchange: GiftExchangeParticipant[], eventParticipants: EventParticipant[]): string {
     const store = this.store!
     return `<section class="hero">${table(event.theme)}<div class="hero-content">
       <div class="eyebrow">${e(event.occasion)} <span class="eyebrow-line"></span> ${e(template(event.theme).name)}</div>
@@ -392,6 +437,11 @@ export class App {
         <button class="calendar-download" ${event.time ? '' : 'disabled'}>${icon('calendar')} ${event.time ? `Outlook-Termin · ${event.duration_hours} Std.` : 'Outlook-Termin · Uhrzeit fehlt'}</button>
         ${store.admin ? `<button class="edit-event icon-button" aria-label="Event bearbeiten" title="Event bearbeiten">${icon('edit')}</button>` : ''}
       </div>
+      <section class="event-participants" aria-labelledby="event-participants-title">
+        <h2 id="event-participants-title">Wer ist dabei?</h2>
+        <p>Beim Öffnen des Events automatisch eingetragen · keine verbindliche Zusage</p>
+        ${eventParticipants.length ? `<ul>${eventParticipants.map(person => `<li>${e(person.display_name)}</li>`).join('')}</ul>` : '<p>Nach der Namenseingabe erscheint hier die Liste.</p>'}
+      </section>
     </div></section>
     ${event.modules.includes('schrottwichteln') ? this.giftExchangeCard(giftExchange) : ''}
     <div class="list-heading"><div><span class="kicker">Kleine Beiträge. Großes Buffet.</span><h2>Wer bringt was mit?</h2>

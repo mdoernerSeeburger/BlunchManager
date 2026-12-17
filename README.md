@@ -8,6 +8,18 @@ Ort bleiben offen.
 Bei Winter-Events fallen dekorative Schneeflocken. Bei aktivierter Einstellung
 für reduzierte Bewegung werden sie nicht angezeigt.
 
+**Wer ist dabei?** zeigt pro Event die Namen der Personen, die es mit ihrem
+Browser-Konto geöffnet haben. Die Eintragung erfolgt automatisch und ist keine
+verbindliche Zusage. Frühere Event-Aufrufe wurden nicht gespeichert und können
+nicht rückwirkend angezeigt werden. Verschiedene Browser zählen separat.
+Ohne Event-ID zeigt die App nur eine neutrale Startseite mit Orga-Zugang.
+Bereits mit demselben Browser-Konto besuchte Events erscheinen dort als Links.
+Nach dem Eventtag werden sie grau dargestellt und können in der Oberfläche nur
+noch von der Orga geöffnet werden. Maßgeblich ist das Datum in Europe/Berlin;
+die Datenbank sperrt dann auch den Zugriff auf Beiträge und Wichtelteilnahmen.
+Event-Metadaten bleiben für die Eventübersicht sichtbar.
+Nach dem Orga-Login kann im Eventstudio ein Event ausgewählt werden.
+
 Die Eingabebeispiele für Mitbringsel und Menge passen sich an Layout und
 Kategorie an, auch beim Wechsel im geöffneten Formular. Eigene Eingaben bleiben
 dabei unverändert.
@@ -77,6 +89,10 @@ Für die einstellbare Eventdauer vor Veröffentlichung der App
 [supabase/event-duration.sql](./supabase/event-duration.sql) ausführen.
 Bestehende Events behalten alle Daten und erhalten vier Stunden als Startwert.
 
+Für die eventbezogene Namensliste vor Veröffentlichung der App
+[supabase/event-visits.sql](./supabase/event-visits.sql) nach der Namensverwaltung
+ausführen. Bestehende Event-Aufrufe werden nicht nachträglich eingetragen.
+
 Für das optionale Schrottwichteln zusätzlich
 [supabase/schrottwichteln.sql](./supabase/schrottwichteln.sql) ausführen. Die
 Migration aktiviert das Modul beim bestehenden WeihnachtsBlunch; danach kann die
@@ -105,7 +121,8 @@ Anschließend [supabase/schrottwichteln.sql](./supabase/schrottwichteln.sql)
 ausführen, um das optionale Event-Modul einzurichten und beim WeihnachtsBlunch
 zu aktivieren. Zum Schluss [supabase/admin-names.sql](./supabase/admin-names.sql)
 ausführen, damit die Profile und Admin-Namensverwaltung verfügbar sind.
-Danach [supabase/event-duration.sql](./supabase/event-duration.sql) ausführen.
+Danach [supabase/event-duration.sql](./supabase/event-duration.sql) und
+[supabase/event-visits.sql](./supabase/event-visits.sql) ausführen.
 
 ### 2. Teilnehmer ohne Login
 
@@ -115,11 +132,13 @@ authentifiziert, erfordern aber weder Passwort noch E-Mail. Das Orga-Team teilt
 den zufälligen Einladungslink, die Kollegen geben nur ihren Namen ein.
 
 Der Link steht nach der Einrichtung im Event unter **Einladungslink kopieren**.
-Alternativ im SQL Editor abfragen:
+Alternativ im SQL Editor mit der gewünschten Event-ID abfragen:
 
 ```sql
-select 'https://mdoernerseeburger.github.io/BlunchManager/#invite=' || token
-  from public.invitations where id = 1;
+select 'https://mdoernerseeburger.github.io/BlunchManager/#invite=' || i.token
+       || '&event=' || e.id::text
+  from public.invitations i cross join public.events e
+ where i.id = 1 and e.id = 'HIER-DIE-EVENT-UUID-EINSETZEN'::uuid;
 ```
 
 **Diesen Link nur im vorgesehenen Teams-Chat teilen, nicht ins öffentliche

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Session } from '@supabase/supabase-js'
 import { config } from './config'
-import type { Contribution, ContributionInput, Event, EventInput, GiftExchangeParticipant, Profile, Store } from './model'
+import type { Contribution, ContributionInput, Event, EventInput, EventParticipant, GiftExchangeParticipant, Profile, Store } from './model'
 
 export const supabase = createClient(config.supabaseUrl, config.publishableKey, {
   auth: { flowType: 'pkce', detectSessionInUrl: true },
@@ -49,6 +49,20 @@ export class SupabaseStore implements Store {
       .select('id,event_id,user_id,display_name,category,title,quantity,note,icon').eq('event_id', eventId).order('created_at')
     check(error)
     return data ?? []
+  }
+
+  async visitedEventIds(): Promise<string[]> {
+    const { data, error } = await supabase.from('event_visits').select('event_id').eq('user_id', this.userId)
+    check(error)
+    if (!data) throw new Error('Deine Events konnten nicht geladen werden.')
+    return data.map(item => item.event_id)
+  }
+
+  async visitEvent(eventId: string): Promise<EventParticipant[]> {
+    const { data, error } = await supabase.rpc('visit_event', { target_event: eventId })
+    check(error)
+    if (!data) throw new Error('Die Teilnehmenden konnten nicht geladen werden.')
+    return data
   }
 
   async profile(): Promise<Profile | null> {

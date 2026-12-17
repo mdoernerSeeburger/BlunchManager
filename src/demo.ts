@@ -1,4 +1,4 @@
-import type { Contribution, ContributionInput, Event, EventInput, GiftExchangeParticipant, Profile, Store } from './model'
+import type { Contribution, ContributionInput, Event, EventInput, EventParticipant, GiftExchangeParticipant, Profile, Store } from './model'
 import { templates } from './model'
 
 export class DemoStore implements Store {
@@ -17,9 +17,23 @@ export class DemoStore implements Store {
     { id: 'demo-4', event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea', category: 'Salzig', title: 'Laugenbrezeln', quantity: '10 Stück', note: '', icon: null },
   ]
   private giftExchange: GiftExchangeParticipant[] = []
+  private visits = [
+    { event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea' },
+    { event_id: 'demo-winter', user_id: 'demo-noah', display_name: 'Noah' },
+    { event_id: 'demo-winter', user_id: 'demo-kim', display_name: 'Kim' },
+  ]
 
   async events() { return this.rows.toSorted((a, b) => a.date.localeCompare(b.date)) }
   async contributions(id: string) { return this.items.filter(item => item.event_id === id) }
+  async visitedEventIds() { return this.visits.filter(item => item.user_id === this.userId).map(item => item.event_id) }
+  async visitEvent(eventId: string): Promise<EventParticipant[]> {
+    if (!this.rows.some(event => event.id === eventId)) throw new Error('Event nicht gefunden.')
+    if (!this.visits.some(item => item.event_id === eventId && item.user_id === this.userId)) {
+      this.visits.push({ event_id: eventId, user_id: this.userId, display_name: this.userName })
+    }
+    return this.visits.filter(item => item.event_id === eventId)
+      .sort((a, b) => a.display_name.localeCompare(b.display_name, 'de'))
+  }
   async profile(): Promise<Profile> {
     return { user_id: this.userId, display_name: this.userName, created_at: new Date().toISOString() }
   }
@@ -37,6 +51,7 @@ export class DemoStore implements Store {
     if (userId === this.userId) this.userName = displayName
     this.items = this.items.map(item => item.user_id === userId ? { ...item, display_name: displayName } : item)
     this.giftExchange = this.giftExchange.map(item => item.user_id === userId ? { ...item, display_name: displayName } : item)
+    this.visits = this.visits.map(item => item.user_id === userId ? { ...item, display_name: displayName } : item)
   }
   async giftExchangeParticipants(id: string) {
     return this.giftExchange.filter(item => item.event_id === id)

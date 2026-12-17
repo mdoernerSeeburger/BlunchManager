@@ -80,6 +80,11 @@ nav { display: flex; align-items: center; gap: 18px; }
 .hero-actions button:hover { background: #ffffff20; }
 .hero-actions svg { width: 16px; height: 16px; }
 .hero-actions .icon-button { padding: 8px; }
+.event-participants { margin-top: 21px; padding: 12px; border-radius: 12px; background: var(--deep); }
+.event-participants h2 { font-size: 19px; }
+.event-participants p { margin-top: 5px; font-size: 11px; color: #e2e8d7; }
+.event-participants ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 9px 0 0; padding: 0; }
+.event-participants li { padding: 5px 10px; border-radius: 20px; background: #ffffff20; font-size: 12px; overflow-wrap: anywhere; max-width: 100%; }
 .gift-exchange-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 16px 25px; margin-top: 20px; padding: 23px 26px; border: 1px solid #e6d9c4; border-radius: 17px; background: #fffaf0; }
 .gift-exchange-intro h2 { font-size: 25px; margin: 5px 0; }
 .gift-exchange-intro > p, .gift-exchange-roster > p { font-size: 12px; color: var(--muted); }
@@ -188,6 +193,11 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6p
 .landing-footer { display: flex; gap: 15px; justify-content: space-between; border-top: 1px solid #e4e4d8; margin-top: 10px; padding: 22px 0; color: #90957f; font-size: 12px; }
 .landing-footer a { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #527262; font-weight: 600; }
 .landing-footer a svg { width: 16px; height: 16px; }
+.saved-events { margin: 20px 0 30px; }
+.saved-events h2 { font-size: 25px; margin-bottom: 12px; }
+.saved-events ul { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.saved-event { display: block; padding: 13px 16px; border: 1px solid #d5dacd; border-radius: 10px; background: #fffef9; font-size: 13px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.saved-event.expired { background: #e8e8e4; color: #777b75; border-color: #deded9; }
 dialog { padding: 0; border: 1px solid #e2e6d9; border-radius: 21px; color: #233e34; background: #fffef9; max-width: 94vw; width: 470px; max-height: 93dvh; box-shadow: 0 25px 100px #102f2b50; }
 dialog.wide { width: 720px; }
 dialog::backdrop { background: #09271fbd; backdrop-filter: blur(4px); }

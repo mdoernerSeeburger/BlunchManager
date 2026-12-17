@@ -272,6 +272,57 @@ test('Event duration migration preserves events, defaults to four hours and allo
   })
 })
 
+test('Event visits are event-specific, idempotent and use current profile names', async () => {
+  const migration = await readFile(new URL('../supabase/event-visits.sql', import.meta.url), 'utf8')
+  await db.exec(migration)
+  await db.exec(migration)
+  const otherEvent = (await as('admin', () => db.exec(`insert into events (title,date,theme,occasion,modules)
+    values ('Sommer',(now() at time zone 'Europe/Berlin')::date + 1,'summer','Lunch',array['schrottwichteln']) returning id`)))[0].rows[0].id
+
+  await as('alice', async () => {
+    assert.deepEqual((await db.query('select * from visit_event($1)', [event])).rows,
+      [{ user_id: users.alice, display_name: 'Alice geändert' }])
+    assert.equal((await db.query('select * from visit_event($1)', [event])).rows.length, 1)
+    await assert.rejects(db.query('insert into event_visits (event_id,user_id) values ($1,$2)', [event, users.bob]))
+  })
+  await as('bob', async () => {
+    assert.deepEqual((await db.query('select * from visit_event($1)', [otherEvent])).rows.map(row => row.user_id), [users.bob])
+    assert.equal((await db.query('select * from visit_event($1)', [event])).rows.length, 2)
+    await assert.rejects(db.query('delete from event_visits where event_id=$1', [event]))
+    await db.query(`insert into contributions (event_id,user_id,category,title,quantity)
+      values ($1,$2,'Süß','Kuchen','1')`, [otherEvent, users.bob])
+    await db.query('insert into gift_exchange_participants (event_id,user_id) values ($1,$2)', [otherEvent, users.bob])
+  })
+  await as('admin', () => db.query("update profiles set display_name='Alice erneut' where user_id=$1", [users.alice]))
+  await as('bob', async () => {
+    const names = (await db.query('select * from visit_event($1)', [event])).rows.map(row => row.display_name)
+    assert.ok(names.includes('Alice erneut'))
+    assert.equal((await db.query('select * from event_visits where event_id=$1', [otherEvent])).rows.length, 1)
+  })
+  await as('admin', () => db.query(`update events set date=(now() at time zone 'Europe/Berlin')::date where id=$1`, [otherEvent]))
+  await as('bob', async () => {
+    assert.equal((await db.query('select id from contributions where event_id=$1', [otherEvent])).rows.length, 1)
+    assert.equal((await db.query('select * from visit_event($1)', [otherEvent])).rows.length, 1)
+  })
+  await as('admin', () => db.query(`update events set date=(now() at time zone 'Europe/Berlin')::date - 1 where id=$1`, [otherEvent]))
+  await as('bob', async () => {
+    assert.equal((await db.query('select id from events where id=$1', [otherEvent])).rows.length, 1)
+    assert.equal((await db.query('select event_id from event_visits where event_id=$1', [otherEvent])).rows.length, 1)
+    assert.equal((await db.query('select id from contributions where event_id=$1', [otherEvent])).rows.length, 0)
+    assert.equal((await db.query('select user_id from gift_exchange_participants where event_id=$1', [otherEvent])).rows.length, 0)
+    await assert.rejects(db.query('select * from visit_event($1)', [otherEvent]))
+    await assert.rejects(db.query(`insert into contributions (event_id,user_id,category,title,quantity)
+      values ($1,$2,'Süß','Kuchen','1')`, [otherEvent, users.bob]))
+  })
+  await as('alice', async () => {
+    assert.equal((await db.query('select event_id from event_visits where event_id=$1', [otherEvent])).rows.length, 0)
+  })
+  await as('admin', async () => {
+    assert.equal((await db.query('select id from contributions where event_id=$1', [otherEvent])).rows.length, 1)
+    assert.equal((await db.query('select user_id from gift_exchange_participants where event_id=$1', [otherEvent])).rows.length, 1)
+  })
+})
+
 test('Only a non-anonymous admin can create events, share invites and moderate', async () => {
   await as('admin', async () => {
     assert.equal((await db.query('select token from invitations')).rows[0].token, invite)
@@ -291,6 +342,8 @@ test('The public key alone cannot read events and revoked access cannot modify d
   await db.query('delete from board_access where user_id=$1', [users.alice])
   await as('alice', async () => {
     assert.equal(await count('events'), 0)
+    assert.equal(await count('event_visits'), 0)
+    await assert.rejects(db.query('select * from visit_event($1)', [event]))
     await assert.rejects(db.query(`insert into contributions
       (event_id,display_name,category,title,quantity) values ($1,'Alice','Salzig','Brot','1')`, [event]))
   })
