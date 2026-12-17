@@ -82,7 +82,6 @@ nav { display: flex; align-items: center; gap: 18px; }
 .hero-actions .icon-button { padding: 8px; }
 .event-participants { margin-top: 21px; padding: 12px; border-radius: 12px; background: var(--deep); }
 .event-participants h2 { font-size: 19px; }
-.event-participants p { margin-top: 5px; font-size: 11px; color: #e2e8d7; }
 .event-participants ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 9px 0 0; padding: 0; }
 .event-participants li { padding: 5px 10px; border-radius: 20px; background: #ffffff20; font-size: 12px; overflow-wrap: anywhere; max-width: 100%; }
 .gift-exchange-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 16px 25px; margin-top: 20px; padding: 23px 26px; border: 1px solid #e6d9c4; border-radius: 17px; background: #fffaf0; }

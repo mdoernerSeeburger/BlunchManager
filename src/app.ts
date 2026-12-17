@@ -1,5 +1,5 @@
 import { berlinDate, calendarEvent, categories, categoryLabel, dateLabel, escape as e, eventExpired, eventModules, foodIcon, foodIcons, formatQuantity, groupContributions, groupings, participants, similarContributions, splitQuantity, template, templates } from './model'
-import type { Category, Contribution, Event, EventInput, EventParticipant, GiftExchangeParticipant, Store } from './model'
+import type { Category, Contribution, Event, EventInput, GiftExchangeParticipant, Profile, Store } from './model'
 import { icon, table } from './illustration'
 import { DemoStore } from './demo'
 import { check, supabase, SupabaseStore } from './store'
@@ -308,10 +308,11 @@ export class App {
     const today = berlinDate()
     const expired = !!chosenEvent && eventExpired(chosenEvent.date, today) && !store.admin
     const event = expired ? undefined : chosenEvent
-    const [entries, giftExchange, eventParticipants] = event ? await Promise.all([
+    const [entries, giftExchange, profiles] = event ? await Promise.all([
       store.contributions(event.id),
       event.modules.includes('schrottwichteln') ? store.giftExchangeParticipants(event.id) : Promise.resolve([]),
-      this.hasProfile ? store.visitEvent(event.id) : Promise.resolve([]),
+      store.profiles(),
+      this.hasProfile ? store.visitEvent(event.id) : Promise.resolve(),
     ]) : [[], [], []]
     if (version !== this.revision) return
     this.currentContributions = entries
@@ -328,7 +329,7 @@ export class App {
           <button class="profile" aria-label="Namen ändern" title="${e(this.name || 'Name eingeben')}"><span class="avatar">${initials(this.name || '?')}</span><span>${e(this.name || 'Dein Name')}</span></button>
           ${store.admin && !this.demo ? `<button class="icon-button logout" title="Orga abmelden" aria-label="Orga abmelden">${icon('logout')}</button>` : ''}</nav>
       </header><main>
-      ${event ? this.eventView(event, entries, giftExchange, eventParticipants) : `<section class="empty"><span class="kicker">Eine neue Runde?</span><h1>${expired ? 'Dieses Event ist abgelaufen.' : !events.length ? 'Noch kein Event angelegt.' : eventId ? 'Event nicht gefunden.' : 'Event auswählen.'}</h1><p>${expired ? 'Abgelaufene Events können nur von der Orga geöffnet werden.' : !events.length ? 'Die Orga kann das erste Event über „Neues Event“ anlegen.' : eventId ? 'Wähle oben ein anderes Event.' : 'Wähle oben ein Event aus oder lege ein neues an.'}</p></section>`}
+      ${event ? this.eventView(event, entries, giftExchange, profiles) : `<section class="empty"><span class="kicker">Eine neue Runde?</span><h1>${expired ? 'Dieses Event ist abgelaufen.' : !events.length ? 'Noch kein Event angelegt.' : eventId ? 'Event nicht gefunden.' : 'Event auswählen.'}</h1><p>${expired ? 'Abgelaufene Events können nur von der Orga geöffnet werden.' : !events.length ? 'Die Orga kann das erste Event über „Neues Event“ anlegen.' : eventId ? 'Wähle oben ein anderes Event.' : 'Wähle oben ein Event aus oder lege ein neues an.'}</p></section>`}
       <div class="notice${this.notice ? ' visible' : ''}" role="status">${e(this.notice)}</div>
       ${event ? `<div class="contribution-display">${this.list(entries)}</div>` : ''}
       ${store.admin ? `<section class="eventstudio"><div><span class="kicker">${icon('lock')} Nur für die Orga</span><h2>Platz für die nächste Runde.</h2><p>Sechs fertige Looks. Ein paar Details. Fertig ist euer Event.</p></div><button class="outline create">${icon('plus')} Event anlegen</button></section>` : ''}
@@ -423,7 +424,7 @@ export class App {
     }
   }
 
-  private eventView(event: Event, entries: Contribution[], giftExchange: GiftExchangeParticipant[], eventParticipants: EventParticipant[]): string {
+  private eventView(event: Event, entries: Contribution[], giftExchange: GiftExchangeParticipant[], profiles: Profile[]): string {
     const store = this.store!
     return `<section class="hero">${table(event.theme)}<div class="hero-content">
       <div class="eyebrow">${e(event.occasion)} <span class="eyebrow-line"></span> ${e(template(event.theme).name)}</div>
@@ -439,8 +440,7 @@ export class App {
       </div>
       <section class="event-participants" aria-labelledby="event-participants-title">
         <h2 id="event-participants-title">Wer ist dabei?</h2>
-        <p>Beim Öffnen des Events automatisch eingetragen · keine verbindliche Zusage</p>
-        ${eventParticipants.length ? `<ul>${eventParticipants.map(person => `<li>${e(person.display_name)}</li>`).join('')}</ul>` : '<p>Nach der Namenseingabe erscheint hier die Liste.</p>'}
+        <ul>${profiles.map(person => `<li>${e(person.display_name)}</li>`).join('')}</ul>
       </section>
     </div></section>
     ${event.modules.includes('schrottwichteln') ? this.giftExchangeCard(giftExchange) : ''}

@@ -8,10 +8,11 @@ Ort bleiben offen.
 Bei Winter-Events fallen dekorative Schneeflocken. Bei aktivierter Einstellung
 für reduzierte Bewegung werden sie nicht angezeigt.
 
-**Wer ist dabei?** zeigt pro Event die Namen der Personen, die es mit ihrem
-Browser-Konto geöffnet haben. Die Eintragung erfolgt automatisch und ist keine
-verbindliche Zusage. Frühere Event-Aufrufe wurden nicht gespeichert und können
-nicht rückwirkend angezeigt werden. Verschiedene Browser zählen separat.
+**Wer ist dabei?** zeigt in jedem Event alle Namen aus der Profilverwaltung,
+unabhängig davon, ob diese Personen das jeweilige Event geöffnet haben. Die
+Liste ist keine verbindliche Zusage. Verschiedene Browser zählen separat.
+Event-Aufrufe werden für die persönliche Übersicht ab jetzt gespeichert;
+frühere Aufrufe können nicht rückwirkend angezeigt werden.
 Ohne Event-ID zeigt die App nur eine neutrale Startseite mit Orga-Zugang.
 Bereits mit demselben Browser-Konto besuchte Events erscheinen dort als Links.
 Nach dem Eventtag werden sie grau dargestellt und können in der Oberfläche nur
