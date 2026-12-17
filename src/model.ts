@@ -46,6 +46,9 @@ export const templates = [
 export type Theme = typeof templates[number]['id']
 export const categories = ['Süß', 'Salzig', 'Getränke'] as const
 export type Category = typeof categories[number]
+export function categoryLabel(category: Category): string {
+  return category === 'Salzig' ? 'Herzhaft' : category
+}
 export const eventModules = [{ id: 'schrottwichteln', label: 'Schrottwichteln' }] as const
 export type EventModule = typeof eventModules[number]['id']
 
@@ -101,6 +104,42 @@ export interface Event {
   modules: EventModule[]
 }
 export type EventInput = Omit<Event, 'id'>
+
+export function calendarEvent(event: Event, createdAt = new Date()): string {
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(event.date)
+  const time = event.time && /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(event.time)
+  if (!date || !time) throw new Error('Für den Kalendertermin sind ein gültiges Datum und eine Uhrzeit erforderlich.')
+  const [year, month, day] = date.slice(1).map(Number)
+  const [hour, minute, second] = [Number(time[1]), Number(time[2]), Number(time[3] ?? 0)]
+  const start = new Date(`${event.date}T${time[1]}:${time[2]}:${time[3] ?? '00'}Z`)
+  if (Number.isNaN(start.getTime()) || start.getUTCFullYear() !== year || start.getUTCMonth() + 1 !== month
+    || start.getUTCDate() !== day || start.getUTCHours() !== hour || start.getUTCMinutes() !== minute
+    || start.getUTCSeconds() !== second) {
+    throw new Error('Für den Kalendertermin sind ein gültiges Datum und eine Uhrzeit erforderlich.')
+  }
+  const format = (value: Date) => value.toISOString().slice(0, 19).replace(/[-:]/g, '')
+  const text = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/,/g, '\\,').replace(/;/g, '\\;')
+  const fold = (line: string) => {
+    let result = ''
+    let bytes = 0
+    for (const char of line) {
+      const size = new TextEncoder().encode(char).length
+      if (bytes + size > 75) { result += '\r\n '; bytes = 1 }
+      result += char
+      bytes += size
+    }
+    return result
+  }
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//blunch//Mitbringplaner//DE',
+    'BEGIN:VEVENT', `UID:${encodeURIComponent(event.id)}@blunch`, `DTSTAMP:${format(createdAt)}Z`,
+    `DTSTART:${format(start)}`, `DTEND:${format(new Date(start.getTime() + 4 * 60 * 60 * 1000))}`,
+    `SUMMARY:${text(event.title)}`, `LOCATION:${text(event.location)}`,
+    `DESCRIPTION:${text(event.description)}`, 'TRANSP:OPAQUE', 'END:VEVENT', 'END:VCALENDAR',
+  ].map(fold).join('\r\n') + '\r\n'
+}
+
 export interface GiftExchangeParticipant {
   event_id: string
   user_id: string
@@ -147,7 +186,7 @@ export function groupContributions(entries: Contribution[], grouping: Grouping):
     }
     return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, 'de'))
   }
-  const options = grouping === 'category' ? categories.map(category => ({ id: category, label: category })) : foodIcons
+  const options = grouping === 'category' ? categories.map(category => ({ id: category, label: categoryLabel(category) })) : foodIcons
   return options.map(option => ({
     id: option.id, label: option.label,
     items: entries.filter(entry => (grouping === 'category' ? entry.category : foodIcon(entry.title, entry.category, entry.icon)) === option.id),

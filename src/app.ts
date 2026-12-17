@@ -1,4 +1,4 @@
-import { categories, dateLabel, escape as e, eventModules, foodIcon, foodIcons, groupContributions, groupings, nextEvent, participants, similarContributions, template, templates } from './model'
+import { calendarEvent, categories, categoryLabel, dateLabel, escape as e, eventModules, foodIcon, foodIcons, groupContributions, groupings, nextEvent, participants, similarContributions, template, templates } from './model'
 import type { Category, Contribution, Event, EventInput, GiftExchangeParticipant, Store } from './model'
 import { icon, table } from './illustration'
 import { DemoStore } from './demo'
@@ -92,7 +92,7 @@ export class App {
         <section class="welcome">
           <div><span class="kicker">Eure nächste Tischrunde wartet</span><h2>Du bist dabei?</h2>
           <p>Ein Name genügt. Trag ein, was du mitbringst –<br>den Rest macht ihr gemeinsam.</p>
-          <div class="mini-categories">${categories.map(category => `<span>${category}</span>`).join('')}</div></div>
+          <div class="mini-categories">${categories.map(category => `<span>${categoryLabel(category)}</span>`).join('')}</div></div>
           <div class="join-card">
             ${this.invite ? `<form class="join-form"><label>Wie heißt du?<input name="name" autocomplete="given-name" maxlength="50" required placeholder="Dein Name" value="${e(this.name)}"></label>
               <p class="fine">Beim ersten Beitritt legst du deinen Namen fest. Danach kann ihn nur die Orga ändern.</p>
@@ -302,6 +302,20 @@ export class App {
     if (!event) return
     this.root.querySelector<HTMLButtonElement>('.refresh')!.onclick = () => this.refresh()
     this.root.querySelector<HTMLButtonElement>('.share')?.addEventListener('click', () => this.share(event))
+    this.root.querySelector<HTMLButtonElement>('.calendar-download')?.addEventListener('click', () => {
+      try {
+        const url = URL.createObjectURL(new Blob([calendarEvent(event)], { type: 'text/calendar;charset=utf-8' }))
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'blunch-termin.ics'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      } catch (error) {
+        const notice = this.root.querySelector<HTMLElement>('.notice')!
+        notice.classList.add('error-notice')
+        notice.textContent = `Kalendertermin konnte nicht erstellt werden: ${errorText(error)}`
+      }
+    })
     this.root.querySelector<HTMLButtonElement>('.edit-event')?.addEventListener('click', () => this.eventForm(event))
     this.bindContributions(event, entries, giftExchange)
   }
@@ -369,6 +383,7 @@ export class App {
       <p>${e(event.description)}</p>
       <div class="hero-actions">
         ${this.demo || this.invite || store.admin ? `<button class="share">${icon('link')} ${this.demo ? 'Demo-Link' : 'Einladungslink'} kopieren</button>` : ''}
+        <button class="calendar-download" ${event.time ? '' : 'disabled'}>${icon('calendar')} ${event.time ? 'Outlook-Termin · 4 Std.' : 'Outlook-Termin · Uhrzeit fehlt'}</button>
         ${store.admin ? `<button class="edit-event icon-button" aria-label="Event bearbeiten" title="Event bearbeiten">${icon('edit')}</button>` : ''}
       </div>
     </div></section>
@@ -389,6 +404,7 @@ export class App {
         <ul class="gift-exchange-rules">
           <li>Kein echter Müll</li>
           <li>Kein Neukauf, nur was vorhanden ist</li>
+          <li>Keine Geschenke der letzten Jahre weiterschenken</li>
           <li>Grenzen wahren (ethisch, moralisch), Pipi-Kaka Humor geht :)</li>
           <li>Verpackung ohne Namen</li>
         </ul>
@@ -413,9 +429,9 @@ export class App {
     const content = this.view === 'list' ? this.groupedList(entries) : `<div class="columns">${categories.map((category, i) => {
       const items = entries.filter(item => item.category === category)
       const icons = ['cake', 'bread', 'glass'] as const
-      return `<section class="category category-${i}"><h3><span>${icon(icons[i]!)}</span>${category}<small>${items.length}</small></h3>
+      return `<section class="category category-${i}"><h3><span>${icon(icons[i]!)}</span>${categoryLabel(category)}<small>${items.length}</small></h3>
         <div class="category-body">${items.length ? items.map(item => this.contribution(item)).join('') : `<div class="empty-category">${icon(icons[i]!)}<p>Hier ist noch Platz<br>für deine Idee.</p></div>`}
-          <button class="add" data-add="${i}" aria-label="Beitrag hinzufügen: ${category}">${icon('plus')} Hinzufügen</button></div>
+          <button class="add" data-add="${i}" aria-label="Beitrag hinzufügen: ${categoryLabel(category)}">${icon('plus')} Hinzufügen</button></div>
       </section>`
     }).join('')}</div>`
     return `${controls}${content}
@@ -426,7 +442,7 @@ export class App {
     const food = foodIcons.find(option => option.id === foodIcon(item.title, item.category, item.icon))!
     return `<article class="category-${categories.indexOf(item.category)}">
       <div class="item-title"><h4><span class="food-icon" role="img" aria-label="${food.label}">${icon(food.id)}</span>${e(item.title)}</h4><span class="quantity">${e(item.quantity)}</span></div>
-      ${list ? `<span class="item-category">${item.category}</span>` : ''}
+      ${list ? `<span class="item-category">${categoryLabel(item.category)}</span>` : ''}
       ${item.note ? `<p class="item-note">${e(item.note)}</p>` : ''}
       <div class="who"><span class="avatar avatar-${item.display_name.charCodeAt(0) % 4}">${initials(item.display_name)}</span>
         <span>${e(item.display_name)}${item.user_id === this.store!.userId ? ' <span class="you">· Du</span>' : ''}</span>
@@ -488,8 +504,8 @@ export class App {
       <label>Was bringst du mit?<input name="title" maxlength="80" required placeholder="${e(example.suggestion)}" value="${e(entry?.title ?? '')}"></label>
       <p class="duplicate-warning" role="status" aria-live="polite"></p>
       <div class="form-grid"><label>Kategorie${category
-        ? `<input name="category" readonly value="${e(category)}">`
-        : `<select name="category">${categories.map(item => `<option ${selected(item, activeCategory)}>${item}</option>`).join('')}</select>`}</label>
+        ? `<input readonly value="${e(categoryLabel(category))}"><input type="hidden" name="category" value="${e(category)}">`
+        : `<select name="category">${categories.map(item => `<option value="${e(item)}" ${selected(item, activeCategory)}>${categoryLabel(item)}</option>`).join('')}</select>`}</label>
       <label>Menge<input name="quantity" maxlength="40" required placeholder="${e(example.amount)}" value="${e(entry?.quantity ?? '')}"></label></div>
       <fieldset class="food-picker"><legend>Symbol <span class="optional">automatisch erkannt oder selbst auswählen</span></legend>
         <label class="food-choice automatic"><input type="radio" name="icon" value="" ${!entry?.icon ? 'checked' : ''}>
@@ -518,7 +534,7 @@ export class App {
     const updateDuplicateWarning = () => {
       const similar = similarContributions(this.currentContributions, title.value, entry?.id).slice(0, 3)
       duplicateWarning.textContent = similar.length
-        ? `Mögliche Dopplung im Event: ${similar.map(item => `„${item.title}“ (${item.category}, ${item.display_name})`).join('; ')}. Bitte prüfen – du kannst trotzdem speichern.`
+        ? `Mögliche Dopplung im Event: ${similar.map(item => `„${item.title}“ (${categoryLabel(item.category)}, ${item.display_name})`).join('; ')}. Bitte prüfen – du kannst trotzdem speichern.`
         : ''
     }
     const updateIcon = () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { escape, foodIcon, groupContributions, nextEvent, participants, similarContributions } from '../src/model.ts'
+import { calendarEvent, escape, foodIcon, groupContributions, nextEvent, participants, similarContributions } from '../src/model.ts'
 
 test('Two contributions by one browser are one participant, equal names in different browsers are two', () => {
   assert.equal(participants([{ user_id: 'a', display_name: 'Kim' }, { user_id: 'a', display_name: 'Kim' }]), 1)
@@ -14,6 +14,26 @@ test('Default event selection prefers the next event and does not silently repla
 })
 test('Names and user input are escaped before rendering', () => {
   assert.equal(escape('<img src=x onerror="x">&\''), '&lt;img src=x onerror=&quot;x&quot;&gt;&amp;&#39;')
+})
+
+test('Outlook calendar event lasts four hours across midnight and escapes event text', () => {
+  const event = { id: '123', title: 'Blunch, juhu; ja', date: '2026-12-31', time: '22:30:00',
+    location: 'Büro', description: 'Erste Zeile\nZweite Zeile' }
+  const result = calendarEvent(event, new Date('2026-12-17T12:00:00Z'))
+  assert.match(result, /DTSTART:20261231T223000\r\nDTEND:20270101T023000/)
+  assert.match(result, /DTSTAMP:20261217T120000Z/)
+  assert.ok(result.includes('SUMMARY:Blunch\\, juhu\\; ja\r\n'))
+  assert.ok(result.includes('DESCRIPTION:Erste Zeile\\nZweite Zeile\r\n'))
+  assert.ok(result.includes('TRANSP:OPAQUE\r\n'))
+  assert.throws(() => calendarEvent({ ...event, time: null }), /Uhrzeit/)
+  assert.throws(() => calendarEvent({ ...event, date: '2026-02-30' }), /Datum/)
+})
+
+test('Calendar properties fold long UTF-8 lines without breaking characters', () => {
+  const result = calendarEvent({ id: '123', title: 'Ä'.repeat(60), date: '2026-12-23', time: '10:00',
+    location: '', description: '' }, new Date('2026-12-17T12:00:00Z'))
+  assert.ok(result.split('\r\n').every(line => Buffer.byteLength(line, 'utf8') <= 75))
+  assert.ok(result.replace(/\r\n /g, '').includes(`SUMMARY:${'Ä'.repeat(60)}`))
 })
 
 test('Similar contribution titles warn on normalized duplicates and small typos', () => {
@@ -86,6 +106,7 @@ test('Category grouping keeps category order while kind grouping respects automa
     contribution('3', { category: 'Süß', title: 'Kuchen', icon: 'snack' }),
   ]
   assert.deepEqual(groupContributions(rows, 'category').map(group => group.id), ['Süß', 'Salzig', 'Getränke'])
+  assert.deepEqual(groupContributions(rows, 'category').map(group => group.label), ['Süß', 'Herzhaft', 'Getränke'])
   const kinds = groupContributions(rows, 'kind')
   assert.equal(kinds.length, 1)
   assert.equal(kinds[0].label, 'Snacks & Knabberzeug')

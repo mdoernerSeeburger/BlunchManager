@@ -1,7 +1,7 @@
 # blunch.
 
 Mitbringplaner für GitHub Pages + Supabase. Sechs Layouts, Eventstudio für die
-Orga, Beiträge in Süß, Salzig und Getränke sowie optionale Event-Module.
+Orga, Beiträge in Süß, Herzhaft und Getränke sowie optionale Event-Module.
 **WeihnachtsBlunch am 23.12.2026** ist als erstes Event vorbereitet; Uhrzeit und
 Ort bleiben offen.
 
@@ -10,6 +10,11 @@ Kategorie an, auch beim Wechsel im geöffneten Formular. Eigene Eingaben bleiben
 dabei unverändert.
 Beim Hinzufügen direkt in einer Kategorie ist diese fest vorgegeben. Der
 allgemeine Button „Ich bringe mit“ und das Bearbeiten erlauben die Kategorienwahl.
+
+Mit **Outlook-Termin** lässt sich eine Kalenderdatei (.ics) für vier Stunden
+herunterladen und in Outlook öffnen. Voraussetzung ist eine von der Orga
+eingetragene Startzeit. Der Termin verwendet die lokale Zeitzone des Kalenders;
+Änderungen am Event aktualisieren heruntergeladene Termine nicht automatisch.
 
 Beiträge zeigen Lebensmittel-Symbole, etwa Fisch, Fleisch, Brot, Gemüse oder Dips.
 Die Erkennung läuft lokal anhand des Beitragsnamens (Regex); unbekannte Namen
@@ -37,9 +42,13 @@ Für das Knabberzeug-Symbol [supabase/snacks.sql](./supabase/snacks.sql) und dan
 [supabase/snacks-as-icons.sql](./supabase/snacks-as-icons.sql) ausführen.
 **Snacks ist nur eine Symbolart**, keine eigene Mitbringkategorie. Eventuelle
 Einträge aus der zwischenzeitlichen Snacks-Kategorie werden mit ihren bisherigen
-Inhalten nach Salzig verschoben; manuelle Symbole bleiben erhalten, ansonsten
+Inhalten nach Herzhaft verschoben; manuelle Symbole bleiben erhalten, ansonsten
 wird das Snacks-Symbol gesetzt. Chips, Nüsse und Popcorn werden auch automatisch
 erkannt.
+
+Die frühere Kategorie „Salzig“ heißt in der Oberfläche „Herzhaft“. Bestehende
+Beiträge bleiben erhalten; intern wird aus Kompatibilitätsgründen weiterhin der
+bisherige Datenbankwert verwendet. Dafür ist keine zusätzliche Migration nötig.
 
 Für das optionale Schrottwichteln zusätzlich
 [supabase/schrottwichteln.sql](./supabase/schrottwichteln.sql) ausführen. Die
