@@ -320,7 +320,15 @@ export class App {
     return `<section class="gift-exchange-card">
       <div class="gift-exchange-intro"><span class="kicker">${icon('gift')} Optionales Event-Modul</span>
         <h2>Schrottwichteln</h2>
-        <p>Trag dich ein, wenn du mitmachen möchtest. Die Geschenk-Zuordnung wird später ausgelost.</p></div>
+        <p>Trag dich ein, wenn du mitmachen möchtest. Die Geschenk-Zuordnung wird später ausgelost.</p>
+        <h3 class="gift-exchange-rules-title">Geschenkregeln</h3>
+        <ul class="gift-exchange-rules">
+          <li>Kein echter Müll</li>
+          <li>Kein Neukauf, nur was vorhanden ist</li>
+          <li>Grenzen wahren (ethisch, moralisch), Pipi-Kaka Humor geht :)</li>
+          <li>Verpackung ohne Namen</li>
+        </ul>
+      </div>
       <div class="gift-exchange-roster">
         <strong>${giftExchange.length} ${giftExchange.length === 1 ? 'Person macht' : 'Personen machen'} mit</strong>
         ${giftExchange.length ? `<ul>${giftExchange.map(item => `<li>${e(item.display_name)}</li>`).join('')}</ul>`

@@ -75,6 +75,8 @@ nav { display: flex; align-items: center; gap: 18px; }
 .gift-exchange-intro h2 { font-size: 25px; margin: 5px 0; }
 .gift-exchange-intro > p, .gift-exchange-roster > p { font-size: 12px; color: var(--muted); }
 .gift-exchange-intro .kicker svg { width: 14px; height: 14px; }
+.gift-exchange-rules-title { margin-top: 16px; font: 650 12px 'DM Sans Variable', 'Segoe UI', sans-serif; letter-spacing: 0; }
+.gift-exchange-rules { display: grid; gap: 6px; margin: 8px 0 0; padding-left: 18px; color: #66583f; font-size: 11px; line-height: 1.5; }
 .gift-exchange-roster { font-size: 12px; }
 .gift-exchange-roster ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 8px 0 0; padding: 0; }
 .gift-exchange-roster li { padding: 5px 10px; border-radius: 20px; background: #f0eadc; color: #705c38; }
