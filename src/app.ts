@@ -1,4 +1,4 @@
-import { categories, dateLabel, escape as e, eventModules, foodIcon, foodIcons, groupContributions, groupings, nextEvent, participants, template, templates } from './model'
+import { categories, dateLabel, escape as e, eventModules, foodIcon, foodIcons, groupContributions, groupings, nextEvent, participants, similarContributions, template, templates } from './model'
 import type { Category, Contribution, Event, EventInput, GiftExchangeParticipant, Store } from './model'
 import { icon, table } from './illustration'
 import { DemoStore } from './demo'
@@ -26,6 +26,8 @@ export class App {
   private store: Store | null = null
   private demo: DemoStore | null = null
   private name = localStorage.getItem('blunch.name') ?? ''
+  private hasProfile = false
+  private currentContributions: Contribution[] = []
   private revision = 0
   private notice = ''
   private invite = hash().get('invite')
@@ -39,6 +41,8 @@ export class App {
       this.demo = new DemoStore()
       this.store = this.demo
       this.name ||= 'Alex'
+      this.demo.userName = this.name
+      this.hasProfile = true
       this.refresh()
     } else {
       this.boot().catch(error => this.landing(errorText(error)))
@@ -64,9 +68,15 @@ export class App {
     const store = new SupabaseStore(session)
     const access = await store.initialize(this.invite)
     if (!access) { this.landing('Noch kein Zugriff: Bitte den Einladungslink öffnen oder die Adminfreigabe in Supabase prüfen.'); return }
+    const profile = await store.profile()
+    this.hasProfile = profile !== null
+    if (profile) {
+      this.name = profile.display_name
+      localStorage.setItem('blunch.name', this.name)
+    }
     this.store = store
     await this.load()
-    if (!this.name) this.rename()
+    if (!profile) this.rename(true)
   }
 
   private landing(error = ''): void {
@@ -85,6 +95,7 @@ export class App {
           <div class="mini-categories">${categories.map(category => `<span>${category}</span>`).join('')}</div></div>
           <div class="join-card">
             ${this.invite ? `<form class="join-form"><label>Wie heißt du?<input name="name" autocomplete="given-name" maxlength="50" required placeholder="Dein Name" value="${e(this.name)}"></label>
+              <p class="fine">Beim ersten Beitritt legst du deinen Namen fest. Danach kann ihn nur die Orga ändern.</p>
               <button class="primary" type="submit">Zur Tischrunde ${icon('arrow')}</button>
               <p class="fine">Kein Passwort, keine E-Mail. Eigene Beiträge werden diesem Browser zugeordnet.</p></form>`
               : `<h3>Dein Platz ist reserviert.</h3><p>Öffne den Einladungslink aus eurem Teams-Chat. So bleibt eure Mitbringliste unter euch.</p>
@@ -172,13 +183,63 @@ export class App {
     return dialog
   }
 
-  private rename(): void {
-    this.form('Schön, dass du dabei bist.', `<label>Dein Name<input name="name" required maxlength="50" autocomplete="given-name" placeholder="Wie heißt du?" value="${e(this.name)}"></label>
-      <p class="fine">Namen werden nicht verifiziert. Eigene Beiträge erkennst du auf diesem Gerät und in diesem Browser wieder.</p>`, 'Speichern', async data => {
-      this.name = value(data, 'name')
+  private rename(initial = false): void {
+    if (!initial && !this.store?.admin && this.hasProfile) {
+      this.form('Dein Name', '<p>Dein Name ist fest mit deinem Browser-Konto verknüpft und kann nur von der Orga geändert werden. Bitte wende dich an das Orga-Team.</p>',
+        'Verstanden', async () => {})
+      return
+    }
+    const dialog = this.form('Schön, dass du dabei bist.', `<label>Dein Name<input name="name" required maxlength="50" autocomplete="given-name" placeholder="Wie heißt du?" value="${e(this.name)}"></label>
+      <p class="fine">${initial
+        ? 'Beim ersten Beitritt legst du deinen Namen fest. Danach kann ihn nur die Orga ändern.'
+        : 'Änderungen an deinem Namen werden für deine Beiträge und Zusagen übernommen.'}</p>`, 'Speichern', async data => {
+      const name = value(data, 'name')
+      await this.store!.saveProfile(this.store!.userId, name)
+      this.name = name
+      this.hasProfile = true
       if (!this.demo) localStorage.setItem('blunch.name', this.name)
-      this.notice = 'Dein Name wird für neue Beiträge verwendet.'
+      else this.demo.userName = name
+      this.notice = 'Dein Name wird für deine Beiträge und Zusagen verwendet.'
       this.refresh()
+    })
+    if (initial) {
+      dialog.querySelectorAll('.close,.cancel').forEach(button => button.remove())
+      dialog.oncancel = event => event.preventDefault()
+    }
+  }
+
+  private manageNames(): void {
+    let profiles: Awaited<ReturnType<Store['profiles']>> = []
+    const dialog = this.form('Teilnehmernamen verwalten', `<p class="dialog-intro">Teilnehmende können ihren Namen nach dem ersten Beitritt nicht selbst ändern.</p>
+      <div class="name-manager" role="status">Teilnehmernamen werden geladen …</div>`, 'Namen speichern', async data => {
+      if (!profiles.length) throw new Error('Es wurden keine Teilnehmernamen geladen.')
+      for (const profile of profiles) {
+        const name = value(data, `profile-${profile.user_id}`)
+        if (name !== profile.display_name) await this.store!.saveProfile(profile.user_id, name)
+      }
+      const ownProfile = await this.store!.profile()
+      if (ownProfile) {
+        this.name = ownProfile.display_name
+        localStorage.setItem('blunch.name', this.name)
+      }
+      this.notice = 'Teilnehmernamen aktualisiert.'
+      this.refresh()
+    })
+    const submit = dialog.querySelector<HTMLButtonElement>('[type=submit]')!
+    submit.disabled = true
+    this.store!.profiles().then(result => {
+      profiles = result
+      const list = dialog.querySelector<HTMLElement>('.name-manager')
+      if (!list) return
+      list.removeAttribute('role')
+      list.innerHTML = profiles.length ? profiles.map(profile => `<label class="name-field">
+        <span>${e(profile.display_name)}<small>ID ${e(profile.user_id.slice(0, 8))}</small></span>
+        <input name="profile-${e(profile.user_id)}" maxlength="50" required value="${e(profile.display_name)}"></label>`).join('')
+        : '<p>Es gibt noch keine gespeicherten Teilnehmernamen.</p>'
+      submit.disabled = false
+    }).catch(error => {
+      const list = dialog.querySelector<HTMLElement>('.name-manager')
+      if (list) list.textContent = `Namen konnten nicht geladen werden: ${errorText(error)}`
     })
   }
 
@@ -203,6 +264,7 @@ export class App {
       event.modules.includes('schrottwichteln') ? store.giftExchangeParticipants(event.id) : Promise.resolve([]),
     ]) : [[], []]
     if (version !== this.revision) return
+    this.currentContributions = entries
     const style = template(event?.theme ?? 'winter')
     this.root.innerHTML = `<div class="shell" style="--deep:${style.deep};--accent:${style.color}">
       ${this.demo ? `<aside class="demo-banner"><span>Design-Demo · Beispieldaten · Änderungen nur bis zum Neuladen</span><label>Rolle <select aria-label="Demo-Rolle"><option ${store.admin ? 'selected' : ''}>Orga</option><option ${!store.admin ? 'selected' : ''}>Team</option></select></label><a href="${baseUrl()}">Zur echten Tischrunde ${icon('arrow')}</a></aside>` : ''}
@@ -210,7 +272,8 @@ export class App {
         <nav><label class="event-switch">${icon('calendar')} Events ${icon('down')}<select aria-label="Event wechseln">
           ${!event ? '<option disabled selected>Event wählen</option>' : ''}
           ${events.map(item => `<option value="${e(item.id)}" ${selected(item.id, event?.id)}>${e(item.title)} · ${dateLabel(item.date)}</option>`).join('')}</select></label>
-          ${store.admin ? `<button class="outline create">${icon('plus')} Neues Event</button>` : ''}
+          ${store.admin ? `<button class="outline create">${icon('plus')} Neues Event</button>
+            <button class="outline manage-names">${icon('users')} Namen verwalten</button>` : ''}
           <button class="profile" aria-label="Namen ändern" title="${e(this.name || 'Name eingeben')}"><span class="avatar">${initials(this.name || '?')}</span><span>${e(this.name || 'Dein Name')}</span></button>
           ${store.admin && !this.demo ? `<button class="icon-button logout" title="Orga abmelden" aria-label="Orga abmelden">${icon('logout')}</button>` : ''}</nav>
       </header><main>
@@ -224,6 +287,7 @@ export class App {
     this.root.querySelector<HTMLSelectElement>('.event-switch select')!.onchange = ev => this.select((ev.target as HTMLSelectElement).value)
     this.root.querySelectorAll<HTMLButtonElement>('.create').forEach(button => { button.onclick = () => this.eventForm() })
     this.root.querySelector<HTMLButtonElement>('.profile')!.onclick = () => this.rename()
+    this.root.querySelector<HTMLButtonElement>('.manage-names')?.addEventListener('click', () => this.manageNames())
     const role = this.root.querySelector<HTMLSelectElement>('[aria-label="Demo-Rolle"]')
     if (role && this.demo) role.onchange = () => { this.demo!.admin = role.selectedIndex === 0; this.refresh() }
     const logout = this.root.querySelector<HTMLButtonElement>('.logout')
@@ -283,7 +347,7 @@ export class App {
     if (giftButton) giftButton.onclick = () => {
       giftButton.disabled = true
       const joining = giftButton.dataset.joining === 'true'
-      this.store!.setGiftExchangeParticipation(event.id, this.name, joining).then(async () => {
+      this.store!.setGiftExchangeParticipation(event.id, joining).then(async () => {
         this.notice = joining ? 'Du bist beim Schrottwichteln dabei!' : 'Deine Teilnahme am Schrottwichteln wurde zurückgezogen.'
         await this.load()
       }).catch(failure => {
@@ -421,8 +485,10 @@ export class App {
     const hint = (category: Category) => category === 'Getränke' ? 'z. B. alkoholfrei, gekühlt' : 'z. B. vegan, enthält Nüsse'
     const dialog = this.form(entry ? 'Dein Beitrag' : 'Ich bringe mit', `
       <p class="dialog-intro">${e(event.title)} · ${dateLabel(event.date)}</p>
-      <label>Dein Name<input name="name" autocomplete="given-name" maxlength="50" required value="${e(entry?.display_name ?? this.name)}"></label>
+      <label>Dein Name<input name="name" readonly value="${e(this.name)}"></label>
+      <p class="fine name-locked-note">Dein Name kann nur von der Orga geändert werden.</p>
       <label>Was bringst du mit?<input name="title" maxlength="80" required placeholder="${e(example.suggestion)}" value="${e(entry?.title ?? '')}"></label>
+      <p class="duplicate-warning" role="status" aria-live="polite"></p>
       <div class="form-grid"><label>Kategorie${category
         ? `<input name="category" readonly value="${e(category)}">`
         : `<select name="category">${categories.map(item => `<option ${selected(item, activeCategory)}>${item}</option>`).join('')}</select>`}</label>
@@ -442,17 +508,21 @@ export class App {
         const chosenIcon = value(data, 'icon', false)
         const food = foodIcons.find(option => option.id === chosenIcon)
         if (chosenIcon && !food) throw new Error('Bitte ein gültiges Symbol auswählen.')
-        const name = value(data, 'name')
         await this.store!.saveContribution({
-          event_id: event.id, display_name: name, category, title: value(data, 'title'),
+          event_id: event.id, category, title: value(data, 'title'),
           quantity: value(data, 'quantity'), note: value(data, 'note', false), icon: food?.id ?? null,
         }, entry?.id)
-        this.name = name
-        if (!this.demo) localStorage.setItem('blunch.name', name)
         this.notice = entry ? 'Beitrag aktualisiert.' : 'Du bist dabei. Danke fürs Mitbringen!'
         this.refresh()
       })
     const title = dialog.querySelector<HTMLInputElement>('[name=title]')!
+    const duplicateWarning = dialog.querySelector<HTMLElement>('.duplicate-warning')!
+    const updateDuplicateWarning = () => {
+      const similar = similarContributions(this.currentContributions, title.value, entry?.id).slice(0, 3)
+      duplicateWarning.textContent = similar.length
+        ? `Mögliche Dopplung im Event: ${similar.map(item => `„${item.title}“ (${item.category}, ${item.display_name})`).join('; ')}. Bitte prüfen – du kannst trotzdem speichern.`
+        : ''
+    }
     const updateIcon = () => {
       const currentCategory = categories.find(item => item === dialog.querySelector<HTMLInputElement | HTMLSelectElement>('[name=category]')!.value)!
       const choice = dialog.querySelector<HTMLInputElement>('[name=icon]:checked')!.value
@@ -462,9 +532,10 @@ export class App {
       dialog.querySelector('.automatic > span')!.innerHTML = `${icon(automatic)}<span>Automatisch</span>`
       dialog.querySelector('.icon-preview')!.innerHTML = `${icon(current.id)} ${override ? 'Selbst gewählt' : 'Automatisch erkannt'}: ${current.label}`
     }
-    title.oninput = updateIcon
+    title.oninput = () => { updateIcon(); updateDuplicateWarning() }
     dialog.querySelectorAll<HTMLInputElement>('[name=icon]').forEach(radio => { radio.onchange = updateIcon })
     updateIcon()
+    updateDuplicateWarning()
     const select = dialog.querySelector<HTMLSelectElement>('select[name=category]')
     if (select) select.onchange = () => {
       const category = categories.find(item => item === select.value)

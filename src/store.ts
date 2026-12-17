@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Session } from '@supabase/supabase-js'
 import { config } from './config'
-import type { Contribution, ContributionInput, Event, EventInput, GiftExchangeParticipant, Store } from './model'
+import type { Contribution, ContributionInput, Event, EventInput, GiftExchangeParticipant, Profile, Store } from './model'
 
 export const supabase = createClient(config.supabaseUrl, config.publishableKey, {
   auth: { flowType: 'pkce', detectSessionInUrl: true },
@@ -51,6 +51,36 @@ export class SupabaseStore implements Store {
     return data ?? []
   }
 
+  async profile(): Promise<Profile | null> {
+    const { data, error } = await supabase.from('profiles')
+      .select('user_id,display_name,created_at').eq('user_id', this.userId).maybeSingle()
+    check(error)
+    return data
+  }
+
+  async profiles(): Promise<Profile[]> {
+    const { data, error } = await supabase.from('profiles')
+      .select('user_id,display_name,created_at').order('display_name')
+    check(error)
+    return data ?? []
+  }
+
+  async saveProfile(userId: string, displayName: string): Promise<void> {
+    if (!this.admin) {
+      if (userId !== this.userId) throw new Error('Nur die Orga kann fremde Namen ändern.')
+      const { error } = await supabase.from('profiles').insert({ user_id: userId, display_name: displayName })
+      check(error)
+      return
+    }
+
+    const { data, error } = await supabase.from('profiles').update({ display_name: displayName })
+      .eq('user_id', userId).select('user_id').maybeSingle()
+    check(error)
+    if (data) return
+    const { error: insertError } = await supabase.from('profiles').insert({ user_id: userId, display_name: displayName })
+    check(insertError)
+  }
+
   async giftExchangeParticipants(eventId: string): Promise<GiftExchangeParticipant[]> {
     const { data, error } = await supabase.from('gift_exchange_participants')
       .select('event_id,user_id,display_name,joined_at').eq('event_id', eventId).order('joined_at')
@@ -58,29 +88,15 @@ export class SupabaseStore implements Store {
     return data ?? []
   }
 
-  async setGiftExchangeParticipation(eventId: string, displayName: string, participates: boolean): Promise<void> {
+  async setGiftExchangeParticipation(eventId: string, participates: boolean): Promise<void> {
     if (participates) {
       const participants = supabase.from('gift_exchange_participants')
-      const updateName = async () => {
-        const { data, error } = await participants.update({ display_name: displayName })
-          .eq('event_id', eventId).eq('user_id', this.userId).select('user_id').maybeSingle()
-        check(error)
-        if (!data) throw new Error('Deine bestehende Schrottwichtel-Zusage wurde nicht gefunden.')
-      }
       const { data: existing, error: selectError } = await participants.select('user_id')
         .eq('event_id', eventId).eq('user_id', this.userId).maybeSingle()
       check(selectError)
-      if (existing) {
-        await updateName()
-        return
-      }
-      const { error } = await participants.insert({
-        event_id: eventId, user_id: this.userId, display_name: displayName,
-      })
-      if (error?.code === '23505') {
-        await updateName()
-        return
-      }
+      if (existing) return
+      const { error } = await participants.insert({ event_id: eventId, user_id: this.userId })
+      if (error?.code === '23505') return
       check(error)
     } else {
       const { error } = await supabase.from('gift_exchange_participants').delete()

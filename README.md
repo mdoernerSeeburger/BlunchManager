@@ -51,6 +51,13 @@ Geschenk-Auslosung ist noch nicht Teil dieser Funktion. Die Migration ändert
 keine Mitbringbeiträge. Beim Deaktivieren bleiben bereits gespeicherte Zusagen
 erhalten und sind nach erneutem Aktivieren wieder sichtbar.
 
+Für die zentrale Namensverwaltung danach
+[supabase/admin-names.sql](./supabase/admin-names.sql) ausführen. Die Migration
+übernimmt vorhandene Namen aus Beiträgen und Wichtel-Zusagen, richtet
+schreibgeschützte Profile für Teilnehmende ein und synchronisiert spätere
+Namensänderungen der Orga mit bereits vorhandenen Einträgen. Teilnehmende wählen
+ihren Namen einmal beim ersten Beitritt; danach kann ihn nur die Orga ändern.
+
 Für das optionale Schrottwichteln zusätzlich
 [supabase/schrottwichteln.sql](./supabase/schrottwichteln.sql) ausführen. Die
 Migration aktiviert das Modul beim bestehenden WeihnachtsBlunch; danach kann die
@@ -77,7 +84,8 @@ Zum Abschluss [supabase/snacks-as-icons.sql](./supabase/snacks-as-icons.sql)
 ausführen, damit Snacks nur als Symbolart geführt wird.
 Anschließend [supabase/schrottwichteln.sql](./supabase/schrottwichteln.sql)
 ausführen, um das optionale Event-Modul einzurichten und beim WeihnachtsBlunch
-zu aktivieren.
+zu aktivieren. Zum Schluss [supabase/admin-names.sql](./supabase/admin-names.sql)
+ausführen, damit die Profile und Admin-Namensverwaltung verfügbar sind.
 
 ### 2. Teilnehmer ohne Login
 

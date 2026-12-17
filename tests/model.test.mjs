@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { escape, foodIcon, groupContributions, nextEvent, participants } from '../src/model.ts'
+import { escape, foodIcon, groupContributions, nextEvent, participants, similarContributions } from '../src/model.ts'
 
 test('Two contributions by one browser are one participant, equal names in different browsers are two', () => {
   assert.equal(participants([{ user_id: 'a', display_name: 'Kim' }, { user_id: 'a', display_name: 'Kim' }]), 1)
@@ -14,6 +14,18 @@ test('Default event selection prefers the next event and does not silently repla
 })
 test('Names and user input are escaped before rendering', () => {
   assert.equal(escape('<img src=x onerror="x">&\''), '&lt;img src=x onerror=&quot;x&quot;&gt;&amp;&#39;')
+})
+
+test('Similar contribution titles warn on normalized duplicates and small typos', () => {
+  const rows = [
+    { id: '1', title: 'Kartoffelsalat', display_name: 'Kim' },
+    { id: '2', title: 'Zimtschnecken', display_name: 'Lea' },
+    { id: '3', title: 'Kaffee', display_name: 'Noah' },
+  ]
+  assert.deepEqual(similarContributions(rows, 'Kartoffel-Salat').map(item => item.id), ['1'])
+  assert.deepEqual(similarContributions(rows, 'Zimtschneken').map(item => item.id), ['2'])
+  assert.deepEqual(similarContributions(rows, 'Kaffee', '3'), [])
+  assert.deepEqual(similarContributions(rows, 'Tee'), [])
 })
 
 test('Food detection handles German spellings, compounds and specific dishes before ingredients', () => {

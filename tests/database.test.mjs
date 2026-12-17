@@ -220,6 +220,38 @@ test('Schrottwichteln is enabled for Christmas, stores one choice per user and e
   })
 })
 
+test('Profiles are self-created once, and only admins can rename them', async () => {
+  const migration = await readFile(new URL('../supabase/admin-names.sql', import.meta.url), 'utf8')
+  await db.exec(migration)
+  await db.exec(migration)
+
+  await as('alice', async () => {
+    assert.equal((await db.query('select display_name from profiles where user_id=$1', [users.alice])).rows[0].display_name, 'Alice')
+    assert.equal((await db.query("update profiles set display_name='Alice neu' where user_id=$1 returning user_id", [users.alice])).rows.length, 0)
+    await assert.rejects(db.query(`insert into contributions
+      (event_id,user_id,display_name,category,title,quantity) values ($1,$2,'Gefälscht','Salzig','Brot','1')`, [event, users.alice]))
+    await db.query(`insert into contributions (event_id,user_id,category,title,quantity)
+      values ($1,$2,'Salzig','Brot','1')`, [event, users.alice])
+    await db.query(`insert into gift_exchange_participants (event_id,user_id)
+      values ($1,$2)`, [event, users.alice])
+    assert.equal((await db.query('select display_name from gift_exchange_participants where event_id=$1 and user_id=$2', [event, users.alice])).rows[0].display_name, 'Alice')
+  })
+
+  await as('outsider', async () => {
+    await db.query('select join_board($1)', [invite])
+    await db.query('insert into profiles (user_id,display_name) values ($1,$2)', [users.outsider, 'Charlie'])
+    assert.equal((await db.query("update profiles set display_name='Charlie neu' where user_id=$1 returning user_id", [users.outsider])).rows.length, 0)
+  })
+
+  await as('admin', async () => {
+    await db.query("update profiles set display_name='Alice geändert' where user_id=$1", [users.alice])
+  })
+  await as('bob', async () => {
+    assert.equal((await db.query('select display_name from contributions where user_id=$1 order by created_at limit 1', [users.alice])).rows[0].display_name, 'Alice geändert')
+    assert.equal((await db.query('select display_name from gift_exchange_participants where event_id=$1 and user_id=$2', [event, users.alice])).rows[0].display_name, 'Alice geändert')
+  })
+})
+
 test('Only a non-anonymous admin can create events, share invites and moderate', async () => {
   await as('admin', async () => {
     assert.equal((await db.query('select token from invitations')).rows[0].token, invite)

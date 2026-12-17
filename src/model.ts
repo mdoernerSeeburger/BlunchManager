@@ -107,6 +107,11 @@ export interface GiftExchangeParticipant {
   display_name: string
   joined_at: string
 }
+export interface Profile {
+  user_id: string
+  display_name: string
+  created_at: string
+}
 export interface Contribution {
   id: string
   event_id: string
@@ -118,7 +123,7 @@ export interface Contribution {
   note: string
   icon: FoodIcon | null
 }
-export type ContributionInput = Omit<Contribution, 'id' | 'user_id'>
+export type ContributionInput = Omit<Contribution, 'id' | 'user_id' | 'display_name'>
 
 export const groupings = [
   { id: 'none', label: 'Keine Gruppierung' },
@@ -154,8 +159,11 @@ export interface Store {
   admin: boolean
   events(): Promise<Event[]>
   contributions(eventId: string): Promise<Contribution[]>
+  profile(): Promise<Profile | null>
+  profiles(): Promise<Profile[]>
+  saveProfile(userId: string, displayName: string): Promise<void>
   giftExchangeParticipants(eventId: string): Promise<GiftExchangeParticipant[]>
-  setGiftExchangeParticipation(eventId: string, displayName: string, participates: boolean): Promise<void>
+  setGiftExchangeParticipation(eventId: string, participates: boolean): Promise<void>
   saveEvent(input: EventInput, id?: string): Promise<string>
   saveContribution(input: ContributionInput, id?: string): Promise<void>
   removeContribution(id: string): Promise<void>
@@ -183,4 +191,38 @@ export function nextEvent(events: Event[], selected: string | null, today: strin
 
 export function participants(contributions: Contribution[]): number {
   return new Set(contributions.map(item => item.user_id)).size
+}
+
+function normalizedTitle(title: string): string {
+  return title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '')
+}
+
+function editDistance(left: string, right: string): number {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index)
+  for (let i = 1; i <= left.length; i++) {
+    const current = [i]
+    for (let j = 1; j <= right.length; j++) {
+      current[j] = Math.min(
+        current[j - 1] + 1,
+        previous[j] + 1,
+        previous[j - 1] + Number(left[i - 1] !== right[j - 1]),
+      )
+    }
+    previous = current
+  }
+  return previous[right.length]
+}
+
+export function similarContributions(entries: Contribution[], title: string, excludeId?: string): Contribution[] {
+  const normalized = normalizedTitle(title)
+  if (normalized.length < 5) return []
+  return entries.filter(entry => {
+    if (entry.id === excludeId) return false
+    const candidate = normalizedTitle(entry.title)
+    if (candidate.length < 5) return false
+    if (candidate === normalized || candidate.includes(normalized) || normalized.includes(candidate)) return true
+    const length = Math.max(candidate.length, normalized.length)
+    return length >= 6 && 1 - editDistance(candidate, normalized) / length >= 0.82
+  })
 }
