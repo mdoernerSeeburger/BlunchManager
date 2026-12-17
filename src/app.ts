@@ -484,9 +484,7 @@ export class App {
     const example = style.examples[activeCategory]
     const hint = (category: Category) => category === 'Getränke' ? 'z. B. alkoholfrei, gekühlt' : 'z. B. vegan, enthält Nüsse'
     const dialog = this.form(entry ? 'Dein Beitrag' : 'Ich bringe mit', `
-      <p class="dialog-intro">${e(event.title)} · ${dateLabel(event.date)}</p>
-      <label>Dein Name<input name="name" readonly value="${e(this.name)}"></label>
-      <p class="fine name-locked-note">Dein Name kann nur von der Orga geändert werden.</p>
+      <p class="contribution-name">Dein Name: <strong>${e(this.name)}</strong></p>
       <label>Was bringst du mit?<input name="title" maxlength="80" required placeholder="${e(example.suggestion)}" value="${e(entry?.title ?? '')}"></label>
       <p class="duplicate-warning" role="status" aria-live="polite"></p>
       <div class="form-grid"><label>Kategorie${category
