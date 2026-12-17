@@ -76,7 +76,7 @@ export class App {
         <section class="welcome">
           <div><span class="kicker">Eure nächste Tischrunde wartet</span><h2>Du bist dabei?</h2>
           <p>Ein Name genügt. Trag ein, was du mitbringst –<br>den Rest macht ihr gemeinsam.</p>
-          <div class="mini-categories"><span>Süß</span><span>Salzig</span><span>Getränke</span></div></div>
+          <div class="mini-categories">${categories.map(category => `<span>${category}</span>`).join('')}</div></div>
           <div class="join-card">
             ${this.invite ? `<form class="join-form"><label>Wie heißt du?<input name="name" autocomplete="given-name" maxlength="50" required placeholder="Dein Name" value="${e(this.name)}"></label>
               <button class="primary" type="submit">Zur Tischrunde ${icon('arrow')}</button>
@@ -272,7 +272,7 @@ export class App {
   private list(entries: Contribution[]): string {
     return `<div class="columns">${categories.map((category, i) => {
       const items = entries.filter(item => item.category === category)
-      const icons = ['cake', 'bread', 'glass'] as const
+      const icons = ['cake', 'bread', 'glass', 'snack'] as const
       return `<section class="category category-${i}"><h3><span>${icon(icons[i]!)}</span>${category}<small>${items.length}</small></h3>
         <div class="category-body">${items.length ? items.map(item => `<article>
           <div class="item-title"><h4><span class="food-icon" role="img" aria-label="${foodIcons.find(option => option.id === foodIcon(item.title, item.category, item.icon))!.label}">${icon(foodIcon(item.title, item.category, item.icon))}</span>${e(item.title)}</h4><span class="quantity">${e(item.quantity)}</span></div>

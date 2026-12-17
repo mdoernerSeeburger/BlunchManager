@@ -37,3 +37,13 @@ test('Unknown names use the category, while a manual icon survives title changes
   assert.equal(foodIcon('Brot', 'Salzig', 'vegetables'), 'vegetables')
   assert.equal(foodIcon('Brot', 'Salzig', null), 'bread')
 })
+
+test('Snack names are recognized across categories and unknown snacks use the snack icon', () => {
+  for (const title of ['Chips', 'Gewürznüsse', 'Nuesse', 'Salzstangen', 'Popcorn', 'Nachos']) {
+    assert.equal(foodIcon(title, 'Salzig'), 'snack', title)
+  }
+  assert.equal(foodIcon('Überraschung', 'Snacks'), 'snack')
+  assert.equal(foodIcon('Chips', 'Snacks', 'bread'), 'bread')
+  assert.equal(foodIcon('Nacho-Dip', 'Snacks'), 'dip')
+  assert.equal(foodIcon('Nusskuchen', 'Snacks'), 'cake')
+})

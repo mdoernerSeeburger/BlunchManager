@@ -103,6 +103,34 @@ test('Icon migration preserves contributions and shares overrides with owner-onl
   })
 })
 
+test('Snacks migration preserves existing entries and allows shared snacks with owner-only editing', async () => {
+  await as('alice', async () => {
+    await db.query("update contributions set icon='bread' where id=$1", [item])
+  })
+  const migration = await readFile(new URL('../supabase/snacks.sql', import.meta.url), 'utf8')
+  await db.exec(migration)
+  await db.exec(migration)
+  let snack
+  await as('alice', async () => {
+    const saved = (await db.query('select category,icon,quantity from contributions where id=$1', [item])).rows[0]
+    assert.deepEqual(saved, { category: 'Süß', icon: 'bread', quantity: '24 Stück' })
+    snack = (await db.query(`insert into contributions
+      (event_id,display_name,category,title,quantity,icon)
+      values ($1,'Alice','Snacks','Chips','2 Tüten','snack') returning id`, [event])).rows[0].id
+    await assert.rejects(db.query("update contributions set category='Sonstiges' where id=$1", [snack]))
+    await assert.rejects(db.query("update contributions set icon='unknown' where id=$1", [snack]))
+  })
+  await as('bob', async () => {
+    assert.equal((await db.query('select category from contributions where id=$1', [snack])).rows[0].category, 'Snacks')
+    assert.equal((await db.query("update contributions set title='Fake' where id=$1 returning id", [snack])).rows.length, 0)
+  })
+  await as('alice', async () => {
+    await db.query("update contributions set category='Salzig',icon=null where id=$1", [snack])
+    await db.query("update contributions set category='Snacks',icon='snack' where id=$1", [snack])
+    await db.query('delete from contributions where id=$1', [snack])
+  })
+})
+
 test('Only a non-anonymous admin can create events, share invites and moderate', async () => {
   await as('admin', async () => {
     assert.equal((await db.query('select token from invitations')).rows[0].token, invite)

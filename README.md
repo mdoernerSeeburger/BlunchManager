@@ -1,7 +1,7 @@
 # blunch.
 
 Mitbringplaner für GitHub Pages + Supabase. Sechs Layouts, Eventstudio für die
-Orga und Beiträge in Süß, Salzig und Getränke. **WeihnachtsBlunch am 23.12.2026**
+Orga und Beiträge in Süß, Salzig, Getränke und Snacks. **WeihnachtsBlunch am 23.12.2026**
 ist als erstes Event vorbereitet; Uhrzeit und Ort bleiben offen.
 
 Die Eingabebeispiele für Mitbringsel und Menge passen sich an Layout und
@@ -24,6 +24,12 @@ Vor dem Veröffentlichen der Icon-Version einmal
 ausführen. Das ergänzt nur das optionale Symbolfeld und dessen Schreibrecht;
 vorhandene Beiträge bleiben erhalten und nutzen automatisch die Erkennung.
 
+Für die vierte Kategorie **Snacks** anschließend
+[supabase/snacks.sql](./supabase/snacks.sql) ausführen, bevor die Snacks-Version
+veröffentlicht wird. Auch dieses Update erhält alle bisherigen Beiträge und
+manuellen Symbole. Snacks haben eigene Beispiele pro Layout und ein
+Knabberzeug-Symbol mit automatischer Erkennung, etwa für Chips, Nüsse und Popcorn.
+
 ## Einmalige Einrichtung
 
 Die Anmeldung bei supabase.com über GitHub ist nur der Verwaltungszugang. Sie
@@ -36,6 +42,7 @@ Den gesamten Inhalt von [supabase/setup.sql](./supabase/setup.sql) einfügen und
 **Run** wählen. Die Datei ist eine einmalige Migration und soll nicht erneut
 auf eine bereits eingerichtete Datenbank angewendet werden.
 Anschließend auch [supabase/food-icons.sql](./supabase/food-icons.sql) ausführen.
+Danach [supabase/snacks.sql](./supabase/snacks.sql) ausführen.
 
 ### 2. Teilnehmer ohne Login
 
