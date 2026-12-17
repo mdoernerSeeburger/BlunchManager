@@ -1,4 +1,4 @@
-import type { Contribution, ContributionInput, Event, EventInput, Store } from './model'
+import type { Contribution, ContributionInput, Event, EventInput, GiftExchangeParticipant, Store } from './model'
 import { templates } from './model'
 
 export class DemoStore implements Store {
@@ -7,7 +7,7 @@ export class DemoStore implements Store {
   private rows: Event[] = templates.map((theme, i) => ({
     id: `demo-${theme.id}`, title: theme.title, theme: theme.id, description: theme.description,
     occasion: theme.occasion, date: i === 0 ? '2026-12-23' : `2027-0${i + 2}-18`,
-    time: null, location: 'Ort folgt',
+    time: null, location: 'Ort folgt', modules: i === 0 ? ['schrottwichteln'] : [],
   }))
   private items: Contribution[] = [
     { id: 'demo-1', event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea', category: 'Süß', title: 'Zimtschnecken', quantity: '12 Stück', note: '', icon: null },
@@ -15,9 +15,22 @@ export class DemoStore implements Store {
     { id: 'demo-3', event_id: 'demo-winter', user_id: 'demo-kim', display_name: 'Kim', category: 'Getränke', title: 'Apfelpunsch', quantity: '3 Liter', note: 'Alkoholfrei', icon: null },
     { id: 'demo-4', event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea', category: 'Salzig', title: 'Laugenbrezeln', quantity: '10 Stück', note: '', icon: null },
   ]
+  private giftExchange: GiftExchangeParticipant[] = []
 
   async events() { return this.rows.toSorted((a, b) => a.date.localeCompare(b.date)) }
   async contributions(id: string) { return this.items.filter(item => item.event_id === id) }
+  async giftExchangeParticipants(id: string) {
+    return this.giftExchange.filter(item => item.event_id === id)
+  }
+  async setGiftExchangeParticipation(eventId: string, displayName: string, participates: boolean) {
+    if (!this.rows.find(event => event.id === eventId)?.modules.includes('schrottwichteln')) {
+      throw new Error('Das Schrottwichteln ist für dieses Event nicht aktiviert.')
+    }
+    this.giftExchange = this.giftExchange.filter(item => item.event_id !== eventId || item.user_id !== this.userId)
+    if (participates) {
+      this.giftExchange.push({ event_id: eventId, user_id: this.userId, display_name: displayName, joined_at: new Date().toISOString() })
+    }
+  }
   async saveEvent(input: EventInput, id?: string) {
     if (!this.admin) throw new Error('Nur Admins dürfen Events ändern.')
     const key = id ?? crypto.randomUUID()

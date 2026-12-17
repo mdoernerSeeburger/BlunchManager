@@ -1,5 +1,5 @@
-import { categories, dateLabel, escape as e, foodIcon, foodIcons, groupContributions, groupings, nextEvent, participants, template, templates } from './model'
-import type { Category, Contribution, Event, EventInput, Store } from './model'
+import { categories, dateLabel, escape as e, eventModules, foodIcon, foodIcons, groupContributions, groupings, nextEvent, participants, template, templates } from './model'
+import type { Category, Contribution, Event, EventInput, GiftExchangeParticipant, Store } from './model'
 import { icon, table } from './illustration'
 import { DemoStore } from './demo'
 import { check, supabase, SupabaseStore } from './store'
@@ -198,7 +198,10 @@ export class App {
     const now = new Date()
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
     const event = nextEvent(events, hash().get('event'), today)
-    const entries = event ? await store.contributions(event.id) : []
+    const [entries, giftExchange] = event ? await Promise.all([
+      store.contributions(event.id),
+      event.modules.includes('schrottwichteln') ? store.giftExchangeParticipants(event.id) : Promise.resolve([]),
+    ]) : [[], []]
     if (version !== this.revision) return
     const style = template(event?.theme ?? 'winter')
     this.root.innerHTML = `<div class="shell" style="--deep:${style.deep};--accent:${style.color}">
@@ -211,7 +214,7 @@ export class App {
           <button class="profile" aria-label="Namen ändern" title="${e(this.name || 'Name eingeben')}"><span class="avatar">${initials(this.name || '?')}</span><span>${e(this.name || 'Dein Name')}</span></button>
           ${store.admin && !this.demo ? `<button class="icon-button logout" title="Orga abmelden" aria-label="Orga abmelden">${icon('logout')}</button>` : ''}</nav>
       </header><main>
-      ${event ? this.eventView(event, entries) : `<section class="empty"><span class="kicker">Eine neue Runde?</span><h1>${events.length ? 'Event nicht gefunden.' : 'Noch kein Event angelegt.'}</h1><p>${events.length ? 'Wähle oben ein anderes Event.' : 'Die Orga kann das erste Event über „Neues Event“ anlegen.'}</p></section>`}
+      ${event ? this.eventView(event, entries, giftExchange) : `<section class="empty"><span class="kicker">Eine neue Runde?</span><h1>${events.length ? 'Event nicht gefunden.' : 'Noch kein Event angelegt.'}</h1><p>${events.length ? 'Wähle oben ein anderes Event.' : 'Die Orga kann das erste Event über „Neues Event“ anlegen.'}</p></section>`}
       <div class="notice${this.notice ? ' visible' : ''}" role="status">${e(this.notice)}</div>
       ${event ? `<div class="contribution-display">${this.list(entries)}</div>` : ''}
       ${store.admin ? `<section class="eventstudio"><div><span class="kicker">${icon('lock')} Nur für die Orga</span><h2>Platz für die nächste Runde.</h2><p>Sechs fertige Looks. Ein paar Details. Fertig ist euer Event.</p></div><button class="outline create">${icon('plus')} Event anlegen</button></section>` : ''}
@@ -236,13 +239,13 @@ export class App {
     this.root.querySelector<HTMLButtonElement>('.refresh')!.onclick = () => this.refresh()
     this.root.querySelector<HTMLButtonElement>('.share')?.addEventListener('click', () => this.share(event))
     this.root.querySelector<HTMLButtonElement>('.edit-event')?.addEventListener('click', () => this.eventForm(event))
-    this.bindContributions(event, entries)
+    this.bindContributions(event, entries, giftExchange)
   }
 
-  private bindContributions(event: Event, entries: Contribution[]): void {
+  private bindContributions(event: Event, entries: Contribution[], giftExchange: GiftExchangeParticipant[]): void {
     const render = () => {
       this.root.querySelector('.contribution-display')!.innerHTML = this.list(entries)
-      this.bindContributions(event, entries)
+      this.bindContributions(event, entries, giftExchange)
     }
     this.root.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button => {
       button.onclick = () => {
@@ -276,9 +279,22 @@ export class App {
           this.refresh()
         })
     })
+    const giftButton = this.root.querySelector<HTMLButtonElement>('[data-gift-exchange]')
+    if (giftButton) giftButton.onclick = () => {
+      giftButton.disabled = true
+      const joining = giftButton.dataset.joining === 'true'
+      this.store!.setGiftExchangeParticipation(event.id, this.name, joining).then(async () => {
+        this.notice = joining ? 'Du bist beim Schrottwichteln dabei!' : 'Deine Teilnahme am Schrottwichteln wurde zurückgezogen.'
+        await this.load()
+      }).catch(failure => {
+        const status = this.root.querySelector<HTMLElement>('.gift-exchange-error')
+        if (status) status.textContent = `Teilnahme konnte nicht gespeichert werden: ${errorText(failure)}`
+        giftButton.disabled = false
+      })
+    }
   }
 
-  private eventView(event: Event, entries: Contribution[]): string {
+  private eventView(event: Event, entries: Contribution[], giftExchange: GiftExchangeParticipant[]): string {
     const store = this.store!
     return `<section class="hero">${table(event.theme)}<div class="hero-content">
       <div class="eyebrow">${e(event.occasion)} <span class="eyebrow-line"></span> ${e(template(event.theme).name)}</div>
@@ -292,10 +308,29 @@ export class App {
         ${store.admin ? `<button class="edit-event icon-button" aria-label="Event bearbeiten" title="Event bearbeiten">${icon('edit')}</button>` : ''}
       </div>
     </div></section>
+    ${event.modules.includes('schrottwichteln') ? this.giftExchangeCard(giftExchange) : ''}
     <div class="list-heading"><div><span class="kicker">Kleine Beiträge. Großes Buffet.</span><h2>Wer bringt was mit?</h2>
       <p>${entries.length} ${entries.length === 1 ? 'Beitrag' : 'Beiträge'} · ${participants(entries)} ${participants(entries) === 1 ? 'Person' : 'Personen'}</p></div>
       <div class="list-actions"><button class="icon-button outline refresh" aria-label="Liste aktualisieren" title="Aktuelle Beiträge laden">${icon('refresh')}</button>
       <button class="primary" data-add="any">${icon('plus')} Ich bringe mit</button></div></div>`
+  }
+
+  private giftExchangeCard(giftExchange: GiftExchangeParticipant[]): string {
+    const joined = giftExchange.some(item => item.user_id === this.store!.userId)
+    return `<section class="gift-exchange-card">
+      <div class="gift-exchange-intro"><span class="kicker">${icon('gift')} Optionales Event-Modul</span>
+        <h2>Schrottwichteln</h2>
+        <p>Trag dich ein, wenn du mitmachen möchtest. Die Geschenk-Zuordnung wird später ausgelost.</p></div>
+      <div class="gift-exchange-roster">
+        <strong>${giftExchange.length} ${giftExchange.length === 1 ? 'Person macht' : 'Personen machen'} mit</strong>
+        ${giftExchange.length ? `<ul>${giftExchange.map(item => `<li>${e(item.display_name)}</li>`).join('')}</ul>`
+          : '<p>Noch hat sich niemand eingetragen.</p>'}
+      </div>
+      <button class="primary gift-exchange-toggle" data-gift-exchange data-joining="${!joined}">
+        ${icon(joined ? 'close' : 'plus')}${joined ? 'Teilnahme zurückziehen' : 'Ich mache mit'}
+      </button>
+      <p class="gift-exchange-error" role="alert"></p>
+    </section>`
   }
 
   private list(entries: Contribution[]): string {
@@ -450,13 +485,18 @@ export class App {
       <label>Uhrzeit <span class="optional">optional</span><input name="time" type="time" value="${e(event?.time?.slice(0, 5) ?? '')}"></label></div>
       <div class="form-grid"><label>Anlass<input name="occasion" required maxlength="40" value="${e(event?.occasion ?? initial.occasion)}"></label>
       <label>Ort<input name="location" maxlength="100" placeholder="Ort folgt" value="${e(event?.location === 'Ort folgt' ? '' : event?.location ?? '')}"></label></div>
-      <label>Nachricht ans Team <span class="optional">optional</span><textarea name="description" rows="3" maxlength="500">${e(event?.description ?? initial.description)}</textarea></label>`,
+      <label>Nachricht ans Team <span class="optional">optional</span><textarea name="description" rows="3" maxlength="500">${e(event?.description ?? initial.description)}</textarea></label>
+      <fieldset class="module-picker"><legend>Optionale Module</legend>
+        ${eventModules.map(module => `<label class="module-option"><input type="checkbox" name="module" value="${module.id}" ${event?.modules.includes(module.id) ? 'checked' : ''}>
+          <span><strong>${module.label}</strong><small>Teilnahme pro Person speichern; Geschenke später auslosen.</small></span></label>`).join('')}
+      </fieldset>`,
       event ? 'Änderungen speichern' : 'Event anlegen', async data => {
         const theme = template(value(data, 'theme')).id
         const input: EventInput = {
           title: value(data, 'title'), date: value(data, 'date'), time: value(data, 'time', false) || null,
           occasion: value(data, 'occasion'), location: value(data, 'location', false) || 'Ort folgt',
           description: value(data, 'description', false), theme,
+          modules: eventModules.filter(module => data.getAll('module').includes(module.id)).map(module => module.id),
         }
         const id = await this.store!.saveEvent(input, event?.id)
         this.notice = event ? 'Event aktualisiert.' : 'Die nächste Tischrunde steht!'

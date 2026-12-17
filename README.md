@@ -1,8 +1,9 @@
 # blunch.
 
 Mitbringplaner für GitHub Pages + Supabase. Sechs Layouts, Eventstudio für die
-Orga und Beiträge in Süß, Salzig und Getränke. **WeihnachtsBlunch am 23.12.2026**
-ist als erstes Event vorbereitet; Uhrzeit und Ort bleiben offen.
+Orga, Beiträge in Süß, Salzig und Getränke sowie optionale Event-Module.
+**WeihnachtsBlunch am 23.12.2026** ist als erstes Event vorbereitet; Uhrzeit und
+Ort bleiben offen.
 
 Die Eingabebeispiele für Mitbringsel und Menge passen sich an Layout und
 Kategorie an, auch beim Wechsel im geöffneten Formular. Eigene Eingaben bleiben
@@ -40,6 +41,25 @@ Inhalten nach Salzig verschoben; manuelle Symbole bleiben erhalten, ansonsten
 wird das Snacks-Symbol gesetzt. Chips, Nüsse und Popcorn werden auch automatisch
 erkannt.
 
+Für das optionale Schrottwichteln zusätzlich
+[supabase/schrottwichteln.sql](./supabase/schrottwichteln.sql) ausführen. Die
+Migration aktiviert das Modul beim bestehenden WeihnachtsBlunch; danach kann die
+Orga es pro Event im Event-Formular ein- oder ausschalten. Kollegen können ihre
+Teilnahme ändern oder zurückziehen. Zusagen werden eventbezogen und pro
+Browser-Konto gespeichert und als Teilnehmerliste angezeigt. Die spätere
+Geschenk-Auslosung ist noch nicht Teil dieser Funktion. Die Migration ändert
+keine Mitbringbeiträge. Beim Deaktivieren bleiben bereits gespeicherte Zusagen
+erhalten und sind nach erneutem Aktivieren wieder sichtbar.
+
+Für das optionale Schrottwichteln zusätzlich
+[supabase/schrottwichteln.sql](./supabase/schrottwichteln.sql) ausführen. Die
+Migration aktiviert das Modul beim bestehenden WeihnachtsBlunch; danach kann die
+Orga es pro Event im Event-Formular ein- oder ausschalten. Kollegen können ihre
+Teilnahme ändern oder zurückziehen. Zusagen werden eventbezogen und pro
+Browser-Konto gespeichert und als Teilnehmerliste angezeigt. Die spätere
+Geschenk-Auslosung ist noch nicht Teil dieser Funktion. Die Migration ändert
+keine Mitbringbeiträge.
+
 ## Einmalige Einrichtung
 
 Die Anmeldung bei supabase.com über GitHub ist nur der Verwaltungszugang. Sie
@@ -55,6 +75,9 @@ Anschließend auch [supabase/food-icons.sql](./supabase/food-icons.sql) ausführ
 Danach [supabase/snacks.sql](./supabase/snacks.sql) ausführen.
 Zum Abschluss [supabase/snacks-as-icons.sql](./supabase/snacks-as-icons.sql)
 ausführen, damit Snacks nur als Symbolart geführt wird.
+Anschließend [supabase/schrottwichteln.sql](./supabase/schrottwichteln.sql)
+ausführen, um das optionale Event-Modul einzurichten und beim WeihnachtsBlunch
+zu aktivieren.
 
 ### 2. Teilnehmer ohne Login
 

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Session } from '@supabase/supabase-js'
 import { config } from './config'
-import type { Contribution, ContributionInput, Event, EventInput, Store } from './model'
+import type { Contribution, ContributionInput, Event, EventInput, GiftExchangeParticipant, Store } from './model'
 
 export const supabase = createClient(config.supabaseUrl, config.publishableKey, {
   auth: { flowType: 'pkce', detectSessionInUrl: true },
@@ -39,7 +39,7 @@ export class SupabaseStore implements Store {
   }
 
   async events(): Promise<Event[]> {
-    const { data, error } = await supabase.from('events').select('id,title,date,time,location,description,theme,occasion').order('date').order('id')
+    const { data, error } = await supabase.from('events').select('id,title,date,time,location,description,theme,occasion,modules').order('date').order('id')
     check(error)
     return data ?? []
   }
@@ -49,6 +49,26 @@ export class SupabaseStore implements Store {
       .select('id,event_id,user_id,display_name,category,title,quantity,note,icon').eq('event_id', eventId).order('created_at')
     check(error)
     return data ?? []
+  }
+
+  async giftExchangeParticipants(eventId: string): Promise<GiftExchangeParticipant[]> {
+    const { data, error } = await supabase.from('gift_exchange_participants')
+      .select('event_id,user_id,display_name,joined_at').eq('event_id', eventId).order('joined_at')
+    check(error)
+    return data ?? []
+  }
+
+  async setGiftExchangeParticipation(eventId: string, displayName: string, participates: boolean): Promise<void> {
+    if (participates) {
+      const { error } = await supabase.from('gift_exchange_participants').upsert({
+        event_id: eventId, user_id: this.userId, display_name: displayName,
+      }, { onConflict: 'event_id,user_id' })
+      check(error)
+    } else {
+      const { error } = await supabase.from('gift_exchange_participants').delete()
+        .eq('event_id', eventId).eq('user_id', this.userId)
+      check(error)
+    }
   }
 
   async saveEvent(input: EventInput, id?: string): Promise<string> {

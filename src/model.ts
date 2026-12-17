@@ -46,6 +46,8 @@ export const templates = [
 export type Theme = typeof templates[number]['id']
 export const categories = ['Süß', 'Salzig', 'Getränke'] as const
 export type Category = typeof categories[number]
+export const eventModules = [{ id: 'schrottwichteln', label: 'Schrottwichteln' }] as const
+export type EventModule = typeof eventModules[number]['id']
 
 export const foodIcons = [
   { id: 'fish', label: 'Fisch' },
@@ -96,8 +98,15 @@ export interface Event {
   description: string
   theme: Theme
   occasion: string
+  modules: EventModule[]
 }
 export type EventInput = Omit<Event, 'id'>
+export interface GiftExchangeParticipant {
+  event_id: string
+  user_id: string
+  display_name: string
+  joined_at: string
+}
 export interface Contribution {
   id: string
   event_id: string
@@ -145,6 +154,8 @@ export interface Store {
   admin: boolean
   events(): Promise<Event[]>
   contributions(eventId: string): Promise<Contribution[]>
+  giftExchangeParticipants(eventId: string): Promise<GiftExchangeParticipant[]>
+  setGiftExchangeParticipation(eventId: string, displayName: string, participates: boolean): Promise<void>
   saveEvent(input: EventInput, id?: string): Promise<string>
   saveContribution(input: ContributionInput, id?: string): Promise<void>
   removeContribution(id: string): Promise<void>

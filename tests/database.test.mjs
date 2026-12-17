@@ -150,6 +150,73 @@ test('Converting the Snacks category to an icon preserves entries and manual ove
   })
 })
 
+test('Schrottwichteln is enabled for Christmas, stores one choice per user and enforces ownership', async () => {
+  const migration = await readFile(new URL('../supabase/schrottwichteln.sql', import.meta.url), 'utf8')
+  await db.exec(migration)
+  await db.exec(migration)
+  const modules = (await db.query('select modules from events where id=$1', [event])).rows[0].modules
+  assert.deepEqual(modules, ['schrottwichteln'])
+
+  let newEvent
+  await as('admin', async () => {
+    newEvent = (await db.query(`insert into events (title,date,theme,occasion)
+      values ('Poolparty','2027-07-18','pool','Poolparty') returning id,modules`)).rows[0]
+  })
+  assert.deepEqual(newEvent.modules, [])
+
+  await as('outsider', async () => {
+    assert.equal(await count('gift_exchange_participants'), 0)
+    await assert.rejects(db.query(`insert into gift_exchange_participants
+      (event_id,user_id,display_name) values ($1,$2,'Outsider')`, [event, users.outsider]))
+  })
+  await as('alice', async () => {
+    await db.query('select join_board($1)', [invite])
+    await assert.rejects(db.query(`insert into gift_exchange_participants
+      (event_id,user_id,display_name) values ($1,$2,'Alice')`, [newEvent.id, users.alice]))
+  })
+
+  await as('alice', async () => {
+    await db.query(`insert into gift_exchange_participants (event_id,user_id,display_name)
+      values ($1,$2,'Alice')`, [event, users.alice])
+    await db.query(`insert into gift_exchange_participants (event_id,user_id,display_name)
+      values ($1,$2,'Alice neu') on conflict (event_id,user_id)
+      do update set display_name=excluded.display_name`, [event, users.alice])
+    assert.equal((await db.query('select display_name from gift_exchange_participants where event_id=$1 and user_id=$2', [event, users.alice])).rows[0].display_name, 'Alice neu')
+    await assert.rejects(db.query(`insert into gift_exchange_participants (event_id,user_id,display_name)
+      values ($1,$2,'Gefälscht')`, [event, users.bob]))
+  })
+
+  await as('bob', async () => {
+    await db.query('select join_board($1)', [invite])
+    assert.equal((await db.query('select display_name from gift_exchange_participants where event_id=$1', [event])).rows[0].display_name, 'Alice neu')
+    assert.equal((await db.query(`update gift_exchange_participants set display_name='Fake'
+      where event_id=$1 and user_id=$2 returning user_id`, [event, users.alice])).rows.length, 0)
+    assert.equal((await db.query('delete from gift_exchange_participants where event_id=$1 and user_id=$2 returning user_id', [event, users.alice])).rows.length, 0)
+    await db.query(`insert into gift_exchange_participants (event_id,user_id,display_name)
+      values ($1,$2,'Bob')`, [event, users.bob])
+  })
+
+  await as('alice', async () => {
+    await db.query('delete from gift_exchange_participants where event_id=$1 and user_id=$2', [event, users.alice])
+    assert.equal((await db.query('select count(*) from gift_exchange_participants where event_id=$1', [event])).rows[0].count, 1)
+  })
+
+  await as('admin', async () => {
+    await db.query("update events set modules='{}' where id=$1", [event])
+  })
+  await as('bob', async () => {
+    assert.equal(await count('gift_exchange_participants'), 0)
+    await assert.rejects(db.query(`insert into gift_exchange_participants
+      (event_id,user_id,display_name) values ($1,$2,'Bob')`, [event, users.bob]))
+  })
+  await as('admin', async () => {
+    await db.query("update events set modules=ARRAY['schrottwichteln'] where id=$1", [event])
+  })
+  await as('bob', async () => {
+    assert.equal(await count('gift_exchange_participants'), 1)
+  })
+})
+
 test('Only a non-anonymous admin can create events, share invites and moderate', async () => {
   await as('admin', async () => {
     assert.equal((await db.query('select token from invitations')).rows[0].token, invite)
