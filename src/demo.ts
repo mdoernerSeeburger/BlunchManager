@@ -1,0 +1,35 @@
+import type { Contribution, ContributionInput, Event, EventInput, Store } from './model'
+import { templates } from './model'
+
+export class DemoStore implements Store {
+  userId = 'demo-you'
+  admin = true
+  private rows: Event[] = templates.map((theme, i) => ({
+    id: `demo-${theme.id}`, title: theme.title, theme: theme.id, description: theme.description,
+    occasion: theme.occasion, date: i === 0 ? '2026-12-23' : `2027-0${i + 2}-18`,
+    time: null, location: 'Ort folgt',
+  }))
+  private items: Contribution[] = [
+    { id: 'demo-1', event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea', category: 'Süß', title: 'Zimtschnecken', quantity: '12 Stück', note: '' },
+    { id: 'demo-2', event_id: 'demo-winter', user_id: 'demo-noah', display_name: 'Noah', category: 'Salzig', title: 'Käseplatte', quantity: 'für 6', note: 'Vegetarisch' },
+    { id: 'demo-3', event_id: 'demo-winter', user_id: 'demo-kim', display_name: 'Kim', category: 'Getränke', title: 'Apfelpunsch', quantity: '3 Liter', note: 'Alkoholfrei' },
+    { id: 'demo-4', event_id: 'demo-winter', user_id: 'demo-lea', display_name: 'Lea', category: 'Salzig', title: 'Laugenbrezeln', quantity: '10 Stück', note: '' },
+  ]
+
+  async events() { return this.rows.toSorted((a, b) => a.date.localeCompare(b.date)) }
+  async contributions(id: string) { return this.items.filter(item => item.event_id === id) }
+  async saveEvent(input: EventInput, id?: string) {
+    if (!this.admin) throw new Error('Nur Admins dürfen Events ändern.')
+    const key = id ?? crypto.randomUUID()
+    this.rows = [...this.rows.filter(item => item.id !== key), { ...input, id: key }]
+    return key
+  }
+  async saveContribution(input: ContributionInput, id?: string) {
+    if (id && !this.items.some(item => item.id === id && item.user_id === this.userId)) throw new Error('Kein eigener Beitrag.')
+    this.items = [...this.items.filter(item => item.id !== id), { ...input, id: id ?? crypto.randomUUID(), user_id: this.userId }]
+  }
+  async removeContribution(id: string) {
+    if (!this.items.some(item => item.id === id && (this.admin || item.user_id === this.userId))) throw new Error('Kein eigener Beitrag.')
+    this.items = this.items.filter(item => item.id !== id)
+  }
+}

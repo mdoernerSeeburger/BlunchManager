@@ -1,0 +1,107 @@
+import { PGlite } from '@electric-sql/pglite'
+import { readFile } from 'node:fs/promises'
+import { after, test } from 'node:test'
+import assert from 'node:assert/strict'
+
+const db = new PGlite()
+const users = {
+  admin: '00000000-0000-4000-8000-000000000001',
+  alice: '00000000-0000-4000-8000-000000000002',
+  bob: '00000000-0000-4000-8000-000000000003',
+  outsider: '00000000-0000-4000-8000-000000000004',
+}
+await db.exec(`
+  create role anon;
+  create role authenticated;
+  create schema auth;
+  create table auth.users (id uuid primary key, is_anonymous boolean not null default true);
+  create function auth.uid() returns uuid language sql stable as $$
+    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+  $$;
+  grant usage on schema auth to authenticated;
+  grant execute on function auth.uid() to authenticated;
+`)
+await db.exec(await readFile(new URL('../supabase/setup.sql', import.meta.url), 'utf8'))
+for (const [name, id] of Object.entries(users)) {
+  await db.query('insert into auth.users values ($1,$2)', [id, name !== 'admin'])
+}
+await db.query('insert into public.admins values ($1)', [users.admin])
+const invite = (await db.query('select token from invitations')).rows[0].token
+const event = (await db.query('select id from events')).rows[0].id
+
+async function as(name, action) {
+  await db.exec('reset role')
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [users[name]])
+  await db.exec('set role authenticated')
+  try { return await action() } finally { await db.exec('reset role') }
+}
+async function count(table) { return Number((await db.query(`select count(*) from ${table}`)).rows[0].count) }
+
+after(async () => { await db.close() })
+
+test('Uninvited visitors cannot read or self-grant board access', async () => {
+  await as('outsider', async () => {
+    assert.equal(await count('events'), 0)
+    assert.equal(await count('contributions'), 0)
+    await assert.rejects(db.query('select join_board($1)', ['guess']))
+    await assert.rejects(db.query('insert into admins values ($1)', [users.outsider]))
+    await assert.rejects(db.query('insert into board_access (user_id) values ($1)', [users.outsider]))
+    assert.equal(await count('invitations'), 0)
+  })
+})
+
+test('Invite grants access without exposing the invitation or event-admin rights', async () => {
+  await as('alice', async () => {
+    await db.query('select join_board($1)', [invite])
+    await db.query('select join_board($1)', [invite])
+    assert.equal(await count('events'), 1)
+    assert.equal(await count('invitations'), 0)
+    await assert.rejects(db.exec("insert into events (title,date,theme,occasion) values ('Fake','2026-12-23','winter','Brunch')"))
+    assert.equal((await db.exec("update events set title='Fake' returning id"))[0].rows.length, 0)
+  })
+})
+
+let item
+test('Two invited browsers share contributions but only the owner can edit', async () => {
+  await as('alice', async () => {
+    const result = await db.query(`insert into contributions
+      (event_id,display_name,category,title,quantity) values ($1,'Alice','Süß','Kuchen','12 Stück') returning id`, [event])
+    item = result.rows[0].id
+    await assert.rejects(db.query(`insert into contributions
+      (event_id,user_id,display_name,category,title,quantity) values ($1,$2,'Bob','Süß','Fake','1')`, [event, users.bob]))
+  })
+  await as('bob', async () => {
+    await db.query('select join_board($1)', [invite])
+    assert.equal(await count('contributions'), 1)
+    assert.equal((await db.query("update contributions set title='Fake' where id=$1 returning id", [item])).rows.length, 0)
+    assert.equal((await db.query('delete from contributions where id=$1 returning id', [item])).rows.length, 0)
+  })
+  await as('alice', async () => {
+    assert.equal((await db.query("update contributions set quantity='24 Stück' where id=$1 returning id", [item])).rows.length, 1)
+    await assert.rejects(db.query('update contributions set user_id=$1 where id=$2', [users.bob, item]))
+  })
+})
+
+test('Only a non-anonymous admin can create events, share invites and moderate', async () => {
+  await as('admin', async () => {
+    assert.equal((await db.query('select token from invitations')).rows[0].token, invite)
+    const result = await db.exec("insert into events (title,date,theme,occasion) values ('Pizza','2027-01-15','pizza','Pizza-Abend') returning id")
+    assert.equal(result[0].rows.length, 1)
+    assert.equal((await db.query('delete from contributions where id=$1 returning id', [item])).rows.length, 1)
+  })
+  await db.query('insert into admins values ($1)', [users.outsider])
+  await as('outsider', async () => {
+    assert.equal((await db.query('select is_admin() as admin')).rows[0].admin, false)
+  })
+})
+
+test('The public key alone cannot read events and revoked access cannot modify data', async () => {
+  await db.exec('set role anon')
+  try { await assert.rejects(db.exec('select * from events')) } finally { await db.exec('reset role') }
+  await db.query('delete from board_access where user_id=$1', [users.alice])
+  await as('alice', async () => {
+    assert.equal(await count('events'), 0)
+    await assert.rejects(db.query(`insert into contributions
+      (event_id,display_name,category,title,quantity) values ($1,'Alice','Salzig','Brot','1')`, [event]))
+  })
+})

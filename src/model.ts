@@ -1,0 +1,75 @@
+export const templates = [
+  { id: 'winter', name: 'Weihnachtlich', title: 'WeihnachtsBlunch', occasion: 'Brunch', color: '#a93532', deep: '#164b3d',
+    description: 'Lieblingstasse mitbringen, Plätzchen teilen und gemeinsam das Jahr ausklingen lassen.', suggestion: 'Zimtschnecken', amount: '12 Stück' },
+  { id: 'summer', name: 'Sommerlich', title: 'SommerBlunch', occasion: 'Lunch', color: '#b84525', deep: '#106b70',
+    description: 'Leichte Snacks, frisches Obst und kühle Drinks. Ein bisschen Sommerpause mit dem Team.', suggestion: 'Wassermelone', amount: 'für 6 Personen' },
+  { id: 'festive', name: 'Festlich', title: 'Feierabendrunde', occasion: 'Get-together', color: '#794782', deep: '#4b315e',
+    description: 'Auf uns! Kleine Köstlichkeiten, gute Gespräche und etwas zum Anstoßen.', suggestion: 'Fingerfood', amount: '20 Stück' },
+  { id: 'grill', name: 'Grill & Chill', title: 'Grill & Chill', occasion: 'Grillen', color: '#bf4b29', deep: '#42382c',
+    description: 'Grillgut, vegane Alternativen, Salate und Dips – zusammen wird es ein richtig gutes Buffet.', suggestion: 'Grillgemüse', amount: 'für 4 Personen' },
+  { id: 'pizza', name: 'Pizza-Party', title: 'Pizza-Party', occasion: 'Pizza-Abend', color: '#bc4130', deep: '#793d2b',
+    description: 'Teig, Lieblingsbelag oder fertige Pizza? Alles ist willkommen. Nachtisch nicht vergessen!', suggestion: 'Pizzateig', amount: '4 Portionen' },
+  { id: 'pool', name: 'Poolparty', title: 'Poolparty', occasion: 'Poolparty', color: '#087b96', deep: '#075a73',
+    description: 'Badezeug einpacken! Dazu Fingerfood, Obst und kalte Drinks für einen entspannten Nachmittag.', suggestion: 'Eistee', amount: '2 Liter' },
+] as const
+
+export type Theme = typeof templates[number]['id']
+export const categories = ['Süß', 'Salzig', 'Getränke'] as const
+export type Category = typeof categories[number]
+
+export interface Event {
+  id: string
+  title: string
+  date: string
+  time: string | null
+  location: string
+  description: string
+  theme: Theme
+  occasion: string
+}
+export type EventInput = Omit<Event, 'id'>
+export interface Contribution {
+  id: string
+  event_id: string
+  user_id: string
+  display_name: string
+  category: Category
+  title: string
+  quantity: string
+  note: string
+}
+export type ContributionInput = Omit<Contribution, 'id' | 'user_id'>
+
+export interface Store {
+  userId: string
+  admin: boolean
+  events(): Promise<Event[]>
+  contributions(eventId: string): Promise<Contribution[]>
+  saveEvent(input: EventInput, id?: string): Promise<string>
+  saveContribution(input: ContributionInput, id?: string): Promise<void>
+  removeContribution(id: string): Promise<void>
+}
+
+export function template(id: string) {
+  const found = templates.find(item => item.id === id)
+  if (!found) throw new Error('Unbekanntes Layout.')
+  return found
+}
+
+export function dateLabel(date: string): string {
+  return new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
+    .format(new Date(`${date}T12:00:00`))
+}
+
+export function escape(value: string): string {
+  return value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+}
+
+export function nextEvent(events: Event[], selected: string | null, today: string): Event | undefined {
+  return selected ? events.find(event => event.id === selected)
+    : events.find(event => event.date >= today) ?? events.at(-1)
+}
+
+export function participants(contributions: Contribution[]): number {
+  return new Set(contributions.map(item => item.user_id)).size
+}
