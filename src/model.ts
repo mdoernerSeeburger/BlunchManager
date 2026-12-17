@@ -1,16 +1,46 @@
 export const templates = [
   { id: 'winter', name: 'Weihnachtlich', title: 'WeihnachtsBlunch', occasion: 'Brunch', color: '#a93532', deep: '#164b3d',
-    description: 'Lieblingstasse mitbringen, Plätzchen teilen und gemeinsam das Jahr ausklingen lassen.', suggestion: 'Zimtschnecken', amount: '12 Stück' },
+    description: 'Lieblingstasse mitbringen, Plätzchen teilen und gemeinsam das Jahr ausklingen lassen.',
+    examples: {
+      Süß: { suggestion: 'Zimtschnecken', amount: '12 Stück' },
+      Salzig: { suggestion: 'Laugenbrezeln', amount: '10 Stück' },
+      Getränke: { suggestion: 'Apfelpunsch', amount: '3 Liter' },
+    } },
   { id: 'summer', name: 'Sommerlich', title: 'SommerBlunch', occasion: 'Lunch', color: '#b84525', deep: '#106b70',
-    description: 'Leichte Snacks, frisches Obst und kühle Drinks. Ein bisschen Sommerpause mit dem Team.', suggestion: 'Wassermelone', amount: 'für 6 Personen' },
+    description: 'Leichte Snacks, frisches Obst und kühle Drinks. Ein bisschen Sommerpause mit dem Team.',
+    examples: {
+      Süß: { suggestion: 'Wassermelone', amount: 'für 6 Personen' },
+      Salzig: { suggestion: 'Couscoussalat', amount: '1 Schüssel' },
+      Getränke: { suggestion: 'Zitronenlimonade', amount: '2 Liter' },
+    } },
   { id: 'festive', name: 'Festlich', title: 'Feierabendrunde', occasion: 'Get-together', color: '#794782', deep: '#4b315e',
-    description: 'Auf uns! Kleine Köstlichkeiten, gute Gespräche und etwas zum Anstoßen.', suggestion: 'Fingerfood', amount: '20 Stück' },
+    description: 'Auf uns! Kleine Köstlichkeiten, gute Gespräche und etwas zum Anstoßen.',
+    examples: {
+      Süß: { suggestion: 'Mini-Muffins', amount: '24 Stück' },
+      Salzig: { suggestion: 'Fingerfood', amount: '20 Stück' },
+      Getränke: { suggestion: 'Alkoholfreier Sekt', amount: '3 Flaschen' },
+    } },
   { id: 'grill', name: 'Grill & Chill', title: 'Grill & Chill', occasion: 'Grillen', color: '#bf4b29', deep: '#42382c',
-    description: 'Grillgut, vegane Alternativen, Salate und Dips – zusammen wird es ein richtig gutes Buffet.', suggestion: 'Grillgemüse', amount: 'für 4 Personen' },
+    description: 'Grillgut, vegane Alternativen, Salate und Dips – zusammen wird es ein richtig gutes Buffet.',
+    examples: {
+      Süß: { suggestion: 'Obstspieße', amount: '12 Stück' },
+      Salzig: { suggestion: 'Grillgemüse', amount: 'für 4 Personen' },
+      Getränke: { suggestion: 'Mineralwasser', amount: '6 Flaschen' },
+    } },
   { id: 'pizza', name: 'Pizza-Party', title: 'Pizza-Party', occasion: 'Pizza-Abend', color: '#bc4130', deep: '#793d2b',
-    description: 'Teig, Lieblingsbelag oder fertige Pizza? Alles ist willkommen. Nachtisch nicht vergessen!', suggestion: 'Pizzateig', amount: '4 Portionen' },
+    description: 'Teig, Lieblingsbelag oder fertige Pizza? Alles ist willkommen. Nachtisch nicht vergessen!',
+    examples: {
+      Süß: { suggestion: 'Tiramisu', amount: '8 Portionen' },
+      Salzig: { suggestion: 'Pizzateig', amount: '4 Portionen' },
+      Getränke: { suggestion: 'Orangenlimonade', amount: '2 Liter' },
+    } },
   { id: 'pool', name: 'Poolparty', title: 'Poolparty', occasion: 'Poolparty', color: '#087b96', deep: '#075a73',
-    description: 'Badezeug einpacken! Dazu Fingerfood, Obst und kalte Drinks für einen entspannten Nachmittag.', suggestion: 'Eistee', amount: '2 Liter' },
+    description: 'Badezeug einpacken! Dazu Fingerfood, Obst und kalte Drinks für einen entspannten Nachmittag.',
+    examples: {
+      Süß: { suggestion: 'Obstsalat', amount: '1 Schüssel' },
+      Salzig: { suggestion: 'Wraps', amount: '12 Stück' },
+      Getränke: { suggestion: 'Eistee', amount: '2 Liter' },
+    } },
 ] as const
 
 export type Theme = typeof templates[number]['id']

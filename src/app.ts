@@ -231,12 +231,12 @@ export class App {
     this.root.querySelector<HTMLButtonElement>('.share')?.addEventListener('click', () => this.share(event))
     this.root.querySelector<HTMLButtonElement>('.edit-event')?.addEventListener('click', () => this.eventForm(event))
     this.root.querySelectorAll<HTMLButtonElement>('[data-add]').forEach(button => {
-      button.onclick = () => this.contribute(event, categories[Number(button.dataset.add)]!)
+      button.onclick = () => this.contribute(event, button.dataset.add === 'any' ? undefined : categories[Number(button.dataset.add)]!)
     })
     this.root.querySelectorAll<HTMLButtonElement>('[data-edit]').forEach(button => {
       button.onclick = () => {
         const entry = entries.find(item => item.id === button.dataset.edit)!
-        this.contribute(event, entry.category, entry)
+        this.contribute(event, undefined, entry)
       }
     })
     this.root.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(button => {
@@ -266,7 +266,7 @@ export class App {
     <div class="list-heading"><div><span class="kicker">Kleine Beiträge. Großes Buffet.</span><h2>Wer bringt was mit?</h2>
       <p>${entries.length} ${entries.length === 1 ? 'Beitrag' : 'Beiträge'} · ${participants(entries)} ${participants(entries) === 1 ? 'Person' : 'Personen'}</p></div>
       <div class="list-actions"><button class="icon-button outline refresh" aria-label="Liste aktualisieren" title="Aktuelle Beiträge laden">${icon('refresh')}</button>
-      <button class="primary" data-add="0">${icon('plus')} Ich bringe mit</button></div></div>`
+      <button class="primary" data-add="any">${icon('plus')} Ich bringe mit</button></div></div>`
   }
 
   private list(entries: Contribution[]): string {
@@ -321,15 +321,20 @@ export class App {
     })
   }
 
-  private contribute(event: Event, category: Category, entry?: Contribution): void {
+  private contribute(event: Event, category?: Category, entry?: Contribution): void {
     const style = template(event.theme)
-    this.form(entry ? 'Dein Beitrag' : 'Ich bringe mit', `
+    const activeCategory = entry?.category ?? category ?? categories[0]
+    const example = style.examples[activeCategory]
+    const hint = (category: Category) => category === 'Getränke' ? 'z. B. alkoholfrei, gekühlt' : 'z. B. vegan, enthält Nüsse'
+    const dialog = this.form(entry ? 'Dein Beitrag' : 'Ich bringe mit', `
       <p class="dialog-intro">${e(event.title)} · ${dateLabel(event.date)}</p>
       <label>Dein Name<input name="name" autocomplete="given-name" maxlength="50" required value="${e(entry?.display_name ?? this.name)}"></label>
-      <label>Was bringst du mit?<input name="title" maxlength="80" required placeholder="${e(style.suggestion)}" value="${e(entry?.title ?? '')}"></label>
-      <div class="form-grid"><label>Kategorie<select name="category">${categories.map(item => `<option ${selected(item, category)}>${item}</option>`).join('')}</select></label>
-      <label>Menge<input name="quantity" maxlength="40" required placeholder="${e(style.amount)}" value="${e(entry?.quantity ?? '')}"></label></div>
-      <label>Hinweis <span class="optional">optional</span><input name="note" maxlength="140" placeholder="z. B. vegan, enthält Nüsse" value="${e(entry?.note ?? '')}"></label>`,
+      <label>Was bringst du mit?<input name="title" maxlength="80" required placeholder="${e(example.suggestion)}" value="${e(entry?.title ?? '')}"></label>
+      <div class="form-grid"><label>Kategorie${category
+        ? `<input name="category" readonly value="${e(category)}">`
+        : `<select name="category">${categories.map(item => `<option ${selected(item, activeCategory)}>${item}</option>`).join('')}</select>`}</label>
+      <label>Menge<input name="quantity" maxlength="40" required placeholder="${e(example.amount)}" value="${e(entry?.quantity ?? '')}"></label></div>
+      <label>Hinweis <span class="optional">optional</span><input name="note" maxlength="140" placeholder="${e(hint(activeCategory))}" value="${e(entry?.note ?? '')}"></label>`,
       entry ? 'Änderungen speichern' : 'Bin dabei!', async data => {
         const chosen = value(data, 'category')
         const category = categories.find(item => item === chosen)
@@ -344,6 +349,18 @@ export class App {
         this.notice = entry ? 'Beitrag aktualisiert.' : 'Du bist dabei. Danke fürs Mitbringen!'
         this.refresh()
       })
+    const select = dialog.querySelector<HTMLSelectElement>('select[name=category]')
+    if (select) select.onchange = () => {
+      const category = categories.find(item => item === select.value)
+      if (!category) {
+        dialog.querySelector('.error')!.textContent = 'Bitte eine gültige Kategorie auswählen.'
+        return
+      }
+      const example = style.examples[category]
+      dialog.querySelector<HTMLInputElement>('[name=title]')!.placeholder = example.suggestion
+      dialog.querySelector<HTMLInputElement>('[name=quantity]')!.placeholder = example.amount
+      dialog.querySelector<HTMLInputElement>('[name=note]')!.placeholder = hint(category)
+    }
   }
 
   private eventForm(event?: Event): void {

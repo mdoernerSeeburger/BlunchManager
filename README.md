@@ -4,6 +4,12 @@ Mitbringplaner für GitHub Pages + Supabase. Sechs Layouts, Eventstudio für die
 Orga und Beiträge in Süß, Salzig und Getränke. **WeihnachtsBlunch am 23.12.2026**
 ist als erstes Event vorbereitet; Uhrzeit und Ort bleiben offen.
 
+Die Eingabebeispiele für Mitbringsel und Menge passen sich an Layout und
+Kategorie an, auch beim Wechsel im geöffneten Formular. Eigene Eingaben bleiben
+dabei unverändert.
+Beim Hinzufügen direkt in einer Kategorie ist diese fest vorgegeben. Der
+allgemeine Button „Ich bringe mit“ und das Bearbeiten erlauben die Kategorienwahl.
+
 ## Einmalige Einrichtung
 
 Die Anmeldung bei supabase.com über GitHub ist nur der Verwaltungszugang. Sie
