@@ -8,7 +8,11 @@ const baseUrl = () => `${location.origin}${import.meta.env.BASE_URL}`
 const hash = () => new URLSearchParams(location.hash.slice(1))
 const initials = (name: string) => e(name.split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase())
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error)
-const brand = `<a class="brand" href="${baseUrl()}"><span>${icon('bowl')}</span>blunch<span class="brand-dot">.</span></a>`
+const brand = `<a class="brand" href="${baseUrl()}" aria-label="blunch – Business Lunch">
+  <span class="brand-mark">${icon('bowl')}</span><span class="brand-copy">
+    <span class="brand-wordmark">blunch<span class="brand-dot">.</span></span>
+    <span class="brand-explainer">Business Lunch</span>
+  </span></a>`
 const selected = (a: string, b?: string) => a === b ? 'selected' : ''
 
 function value(data: FormData, key: string, required = true): string {
