@@ -133,7 +133,10 @@ export class App {
     const error = form.querySelector<HTMLElement>('.error') ?? form.parentElement!.querySelector<HTMLElement>('.error')!
     error.textContent = ''
     try { await action() }
-    catch (failure) { error.textContent = errorText(failure) }
+    catch (failure) {
+      if (form.isConnected) error.textContent = errorText(failure)
+      else this.landing(errorText(failure))
+    }
     finally {
       form.removeAttribute('aria-busy')
       buttons.forEach(button => { button.disabled = false })
